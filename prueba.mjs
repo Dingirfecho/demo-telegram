@@ -1,6 +1,6 @@
 // node prueba.mjs · recorre todos los botones en los seis idiomas y revisa los límites de Telegram
-import { createRequire } from 'module'; import assert from 'assert';
-const B = createRequire(import.meta.url)('./assets/motor.js');
+import './assets/motor.js'; import assert from 'assert';
+const B = globalThis.AIQBot;
 for (const k in B.T) assert.equal(B.T[k].filter(Boolean).length, 6, k);
 let vistos = 0; const ahora = Date.parse('2026-12-28T02:30:00Z');
 const chat = { id: 1, type: 'private' };

@@ -1,6 +1,6 @@
 /* Motor del bot: recibe un Update de la Bot API de Telegram y devuelve las acciones a ejecutar.
-   Es el mismo código en la página (simulador) y en el nodo "Decidir la respuesta" del orquestador.
-   Si se cambia acá, correr orquestador/armar.mjs y actualizar el nodo. */
+   Es el mismo código en la página (simulador) y en el bot real (bot/index.ts lo importa por commit).
+   Si se cambia acá, hay que actualizar el commit en bot/index.ts y volver a publicar la función. */
 const AIQBot = (() => {
   const LANGS = ['es', 'en', 'pt', 'fr', 'el', 'hi'];
   const NOMBRES = ['Español', 'English', 'Português', 'Français', 'Ελληνικά', 'हिन्दी'];
@@ -174,4 +174,4 @@ const AIQBot = (() => {
   }
   return { responder, pantalla, entender, LANGS, NOMBRES, T };
 })();
-if (typeof module !== 'undefined') module.exports = AIQBot;
+globalThis.AIQBot = AIQBot;

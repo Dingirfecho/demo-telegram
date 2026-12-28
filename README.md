@@ -7,10 +7,11 @@ Una inmobiliaria ficticia (Casa Sur) atiende por Telegram: el anuncio de Meta av
 
 ## Archivos
 
-- `assets/motor.js`: menús y respuestas del bot. Recibe un Update de la Bot API y devuelve las acciones. Es el mismo código en la página y en n8n.
+- `assets/motor.js`: menús y respuestas del bot. Recibe un Update de la Bot API y devuelve las acciones. Es el mismo código en la página y en el bot real.
 - `assets/textos.js`: textos de la página. `assets/app.js`, `assets/app.css`: interfaz.
 - `assets/config.js`: usuario del bot y del canal reales. Vacíos, la página muestra solo el simulador.
-- `orquestador/armar.mjs`: genera el flujo de n8n con el motor adentro (`node orquestador/armar.mjs @canal > flujo.ts`).
+- `bot/index.ts`: el bot real, como Edge Function de Supabase (`demo-telegram`). `bot/tabla.sql`: su única tabla.
+- `bot/prueba.mjs`: `node bot/prueba.mjs` prueba la función contra un Telegram simulado.
 - `prueba.mjs`: `node prueba.mjs` recorre todas las pantallas en los seis idiomas.
 
 ## Precios
@@ -20,3 +21,10 @@ Tarifas de lista de Meta para Argentina desde el 1/10/2026, consultadas el 27/12
 ## Qué es de ejemplo
 
 La empresa, las personas, las propiedades y los avisos al canal son ficticios. En la página nada de lo que se escribe sale del navegador. El bot real no guarda los mensajes: recuerda solo el idioma de cada chat y un tope de avisos.
+
+## Poner en marcha el bot real
+
+1. Crear el bot en @BotFather y un canal público, con el bot como administrador.
+2. En los secretos de las Edge Functions de Supabase: `DEMO_TG_TOKEN` (el token) y `DEMO_TG_CANAL` (`@canal`).
+3. Publicar la función sin verificación de JWT y abrir una vez su dirección en el navegador: registra el webhook y los comandos.
+4. Completar `assets/config.js`.
