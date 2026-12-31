@@ -2,6 +2,8 @@
 
 Una inmobiliaria ficticia (Casa Sur) atiende por Telegram: el anuncio de Meta avisa al canal del equipo, el bot muestra propiedades, agenda visitas y reconoce botones, texto, audio, foto, ubicación y teléfono. Seis idiomas.
 
+**Abrir:** https://telegram.ai-q.fit/
+
 - `?lang=es|en|pt|fr|el|hi` fija el idioma, `?paso=0..5` abre un paso, `?auto=1` arranca el recorrido automático (cerca de 70 segundos).
 - Teclas: `P` reproduce o detiene, `←` `→` cambian de paso.
 
