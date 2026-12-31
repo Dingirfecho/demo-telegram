@@ -11,7 +11,7 @@ globalThis.fetch = async (url, o = {}) => {
   return Response.json(Object.entries(base).map(([id, dato]) => ({ id, dato })));
 };
 await import(f);
-assert.deepEqual(await (await srv(new Request('https://x'))).json(), { webhook: true });
+assert.deepEqual(await (await srv(new Request('https://x'))).json(), { webhook: true, bot: null, canal: null, tipo: null, publica: false, falta: null });
 const secreto = tg[0][1].secret_token; assert.match(secreto, /^[0-9a-f]{64}$/); tg.length = 0;
 const mandar = async (u, s = secreto) => { tg.length = 0; const r = await srv(new Request('https://x', { method: 'POST', body: JSON.stringify(u), headers: { 'x-telegram-bot-api-secret-token': s } })); return r.status; };
 const chat = { id: 77, type: 'private' }, toque = data => mandar({ callback_query: { id: 'q', data, message: { message_id: 3, chat } } });

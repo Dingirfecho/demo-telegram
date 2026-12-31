@@ -57,7 +57,10 @@ Deno.serve(async (req) => {
     for (const [l, [m, i]] of Object.entries(COMANDOS)) {
       await tg("setMyCommands", { commands: [{ command: "menu", description: m }, { command: "start", description: i }], ...(l && { language_code: l }) });
     }
-    return Response.json({ webhook: w.ok === true });
+    const yo = (await tg("getMe", {})).result, c = CANAL ? await tg("getChat", { chat_id: CANAL }) : {};
+    const m = c.ok && yo ? (await tg("getChatMember", { chat_id: CANAL, user_id: yo.id })).result : null;
+    return Response.json({ webhook: w.ok === true, bot: yo?.username ?? null, canal: c.result?.username ?? null, tipo: c.result?.type ?? null,
+      publica: m?.status === "administrator" && m.can_post_messages === true, falta: !CANAL ? "DEMO_TG_CANAL" : c.ok ? null : c.description ?? "canal" });
   }
   if (req.headers.get("x-telegram-bot-api-secret-token") !== secreto) return new Response("no", { status: 403 });
   try {
