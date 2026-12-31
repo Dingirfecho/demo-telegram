@@ -30,6 +30,75 @@ async function guardar(filas) {
   if (!r.ok) console.error("guardar", r.status);
 }
 
+// ---------- IA (Gemini): recibe texto, audio o foto y devuelve lo que pide ESQUEMA_IA. No se guarda nada. ----------
+const MODELO = "gemini-3.5-flash-lite", TOPE_PERSONA = 40, TOPE_TOTAL = 1000; // mensajes con IA por día
+async function turno(quien) {
+  const dia = new Date().toISOString().slice(0, 10);
+  const h = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${dia}:${TOKEN}:${quien}`))).slice(0, 32);
+  const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/demo_telegram_turno", { method: "POST", headers: llave, body: JSON.stringify({ p_quien: h, p_tope: TOPE_PERSONA, p_total: TOPE_TOTAL }) });
+  if (!r.ok) throw new Error("turno " + r.status);
+  return await r.json() === true;
+}
+async function ia(quien, { lang, ind, tipo, texto, mime, datos, antes }) {
+  try {
+    if (!env("GEMINI_API_KEY")) return { error: "falla" };
+    if (!await turno(quien)) return { error: "tope" };
+    const parts = [];
+    if (antes?.length) parts.push({ text: "Charla hasta ahora:\n" + antes.map((m) => `${m.yo ? "Cliente" : "Bot"}: ${m.texto}`).join("\n") });
+    parts.push({ text: `Mensaje nuevo (${tipo})${texto ? ": " + texto : ""}` });
+    if (datos) parts.push({ inlineData: { mimeType: mime, data: datos } });
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") }, signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: Bot.guiaIA(lang, ind, Date.now()) }] }, contents: [{ role: "user", parts }],
+        generationConfig: { maxOutputTokens: 2000, responseMimeType: "application/json", responseJsonSchema: Bot.ESQUEMA_IA },
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error("gemini", r.status, j.error?.message?.slice(0, 300)); return { error: r.status === 429 ? "tope" : "falla" }; }
+    const c = j.candidates?.[0], x = (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+    if (c?.finishReason !== "STOP") { console.error("gemini fin", c?.finishReason ?? j.promptFeedback?.blockReason); return { error: "falla" }; }
+    return JSON.parse(x);
+  } catch (e) { console.error("ia", String(e).slice(0, 200)); return { error: "falla" }; }
+}
+
+// La página de la demo: POST /demo-telegram/ia
+const ORIGEN = "https://telegram.ai-q.fit";
+const CORS = { "access-control-allow-origin": ORIGEN, "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS", vary: "origin" };
+const TIPOS = { voz: /^audio\/(webm|ogg|m4a|mpeg|wav|aac)$/, foto: /^image\/jpeg$/ };
+async function web(req) {
+  const fin = (d, status = 200) => Response.json(d, { status, headers: CORS });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST" || req.headers.get("origin") !== ORIGEN) return fin({ error: "falla" }, 403);
+  const x = await req.text();
+  if (x.length > 4e6) return fin({ error: "falla" }, 413);
+  let d; try { d = JSON.parse(x); } catch { return fin({ error: "falla" }, 400); }
+  const ind = Number.isInteger(d?.ind) && d.ind >= 0 && d.ind <= 4 ? d.ind : undefined, texto = typeof d?.texto === "string" ? d.texto.slice(0, 600) : "";
+  const media = TIPOS[d?.tipo];
+  if (!Bot.LANGS.includes(d?.lang) || (media ? !media.test(d.mime) || typeof d.datos !== "string" || !d.datos : d?.tipo !== "texto" || !texto.trim())) return fin({ error: "falla" }, 400);
+  const antes = (Array.isArray(d.antes) ? d.antes : []).slice(-6).map((m) => ({ yo: !!m?.yo, texto: String(m?.texto ?? "").slice(0, 400) }));
+  const quien = "web:" + (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return fin(await ia(quien, { lang: d.lang, ind, tipo: d.tipo, texto, antes, ...(media && { mime: d.mime, datos: d.datos }) }));
+}
+
+// En Telegram: baja el audio o la foto, le pregunta a la IA y contesta
+async function conArchivo(m) {
+  const f = m.voice ?? m.audio ?? m.photo?.filter((p) => (p.file_size ?? 0) < 2e6).at(-1);
+  if (!f) return {};
+  if ((f.duration ?? 0) > 120 || (f.file_size ?? 0) > 3e6) throw new Error("archivo grande");
+  const g = await tg("getFile", { file_id: f.file_id });
+  const r = await fetch(`${env("DEMO_TG_API") || "https://api.telegram.org"}/file/bot${TOKEN}/${g.result.file_path}`);
+  if (!r.ok) throw new Error("archivo " + r.status);
+  const b = new Uint8Array(await r.arrayBuffer()); let s = "";
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+  return { mime: m.photo ? "image/jpeg" : (f.mime_type ?? "audio/ogg").replace("mp4", "m4a").replace("x-m4a", "m4a"), datos: btoa(s) };
+}
+async function pensar(a, u, mem) {
+  await tg("sendChatAction", { chat_id: a.chat, action: "typing" });
+  let r; try { r = await ia("tg:" + a.chat, { ...a, ...await conArchivo(u.message) }); } catch (e) { console.error(String(e).replaceAll(TOKEN, "***")); r = { error: "falla" }; }
+  for (const x of Bot.conIA(a, r, mem)) await hacer(x);
+}
+
 const html = { parse_mode: "HTML", link_preview_options: { is_disabled: true } };
 const botones = (filas) => ({ inline_keyboard: (filas ?? []).map((f) => f.map(([text, callback_data]) => ({ text, callback_data }))) });
 const teclado = (teclas) => ({
@@ -51,6 +120,7 @@ const COMANDOS = {
 
 Deno.serve(async (req) => {
   if (!TOKEN) return new Response("Falta DEMO_TG_TOKEN", { status: 503 });
+  if (new URL(req.url).pathname.endsWith("/ia")) return web(req);
   const secreto = await clave();
   if (req.method === "GET") { // registra el webhook; repetirlo no cambia nada
     const url = `${env("SUPABASE_URL")}/functions/v1/demo-telegram`;
@@ -75,7 +145,7 @@ Deno.serve(async (req) => {
     const u = await req.json(), chat = (u.callback_query?.message ?? u.message)?.chat?.id;
     if (!Number.isInteger(chat)) return new Response("ok");
     const mem = await leer(chat), ver = () => mem.lang[chat] && mem.lang[chat] + (mem.ind[chat] ?? ""), antes = ver(), n = mem.canal?.n, dia = mem.canal?.dia;
-    for (const a of Bot.responder(u, mem)) await hacer(a);
+    for (const a of Bot.responder(u, mem)) await (a.accion === "ia" ? pensar(a, u, mem) : hacer(a));
     const filas = [];
     if (ver() && ver() !== antes) filas.push({ id: "chat:" + chat, dato: ver() });
     if (mem.canal && (mem.canal.n !== n || mem.canal.dia !== dia)) filas.push({ id: "canal", dato: mem.canal });

@@ -30,12 +30,15 @@ for (const l of B.LANGS) {
     const n = B.LANGS.indexOf(l), m1 = {}, r = msg({ text: `/start ${l}${k}` }, m1);
     assert.equal(r.length, 2); assert.equal(m1.ind[1], k); assert.equal(m1.lang[1], l);
     if (!k) return;
-    const ej = r[1].texto.match(/<i>(.*?)<\/i>/)[1], ej2 = msg({ text: 'zzz' }, m1)[0].texto.match(/<i>(.*?)<\/i>/)[1];
+    const ej = r[1].texto.match(/<i>(.*?)<\/i>/)[1], ej2 = msg({ sticker: {} }, m1)[0].texto.match(/<i>(.*?)<\/i>/)[1];
     for (const [e, a, b] of [[ej, 1, 1], [ej2, 2, 0]]) assert(msg({ text: e }, m1)[0].texto.includes(`${I.a[a][n]} · ${I.b[b][n]}`), e);
     assert(msg({ text: ej }, { lang: { 1: l } })[0].texto.includes(I.a[1][n]), 'sin industria: ' + ej);
     assert(msg({ text: '/menu' }, m1)[0].texto.includes(I.nom[n]));
   });
-  for (const x of [{ voice: { duration: 4 } }, { photo: [{}] }, { location: {} }, { contact: {} }, { text: '/menu' }, { text: 'zzz' }, { sticker: {} }]) assert(msg(x)[0].texto);
+  for (const x of [{ voice: { duration: 4 } }, { photo: [{}] }]) assert.equal(msg(x)[0].accion, 'ia');
+  assert.equal(msg({ text: '¿Aceptan perros y cuánto sale?' })[0].accion, 'ia');
+  for (const ind of [0, 1, 2, 3, 4]) assert(/\d/.test(msg({ location: { latitude: -34.6, longitude: -58.38 } }, { lang: { 1: l }, ind: { 1: ind } })[0].texto));
+  for (const x of [{ location: { latitude: 40, longitude: 2 } }, { contact: {} }, { text: '/menu' }, { sticker: {} }]) assert(msg(x)[0].texto);
   assert.equal(msg({ text: B.T.kCerrar[B.LANGS.indexOf(l)] })[0].accion, 'quitar');
   assert(msg({ text: 'x' }, {})[0].filas.flat().length === 6);
 }
@@ -43,4 +46,20 @@ for (const d of ['', 'xx|m', 'es|r|a|9|9|9|9', 'es|c|a|2|0|1|0|x|9', 'es|zz', 'e
 assert.equal(B.responder({ message: { chat: { id: 2, type: 'group' }, text: 'hola' } }, {}).length, 0);
 const mem = {}; let n = 0; for (let i = 0; i < 300; i++) n += B.responder({ callback_query: { id: 'q', data: 'es|h', message: { message_id: 1, chat: { id: i, type: 'private' } } } }, mem, ahora).filter(a => a.accion === 'canal').length;
 assert.equal(n, 200);
+// IA: lo que elige cae en la pantalla correcta, y lo inválido no rompe nada
+{
+  const pide = { chat: 1, tipo: 'voz', texto: '', lang: 'es', ind: 2 }, base = { oido: 'una mesa <b>', idioma: 'es', respuesta: 'Dale', accion: 'mostrar', industria: 2, a: 1, b: 1, c: 2, d: -1, dia: '20261229', hora: 1 };
+  const con = (o, p = pide, m = { lang: {}, ind: {} }) => [B.conIA(p, { ...base, ...o }, m, ahora), m];
+  let [r, m] = con({}); assert.equal(r.length, 3); assert.equal(r[2].accion, 'canal'); assert(r[0].texto.includes('&lt;b&gt;') && r[2].texto.includes('20:30')); assert.equal(m.ind[1], 2);
+  [r] = con({ hora: -1 }); assert.equal(r.length, 2); assert(r[1].filas[0][0][0] === '12:30');
+  [r] = con({ dia: '20201229' }); assert(r[1].texto.includes('4 personas') && r[1].filas[0].length === 3);
+  [r] = con({ a: -1 }); assert(r[1].texto === B.IND[2].qa[0]);
+  [r, m] = con({ industria: 0, a: 0, b: 2, c: 0, d: 1, dia: '', idioma: 'en' }); assert(r[1].texto.includes('Palermo · 2 rooms')); assert.equal(m.lang[1] + m.ind[1], 'en0');
+  [r] = con({ industria: 0, a: 1, b: 2, c: 0, d: 1, dia: '20261229', hora: 2 }); assert.equal(r[2].accion, 'canal');
+  [r] = con({ industria: 1, dia: '20270102' }); assert(r.length === 2, 'sábado en la clínica');
+  [r] = con({ accion: 'responder' }); assert.equal(r.length, 1); [r] = con({ accion: 'persona' }); assert.equal(r.at(-1).accion, 'canal');
+  for (const o of [{ industria: 99, a: 'x', b: null, c: 1.5, dia: '20269999', hora: 9 }, { industria: 0, d: 7 }, { idioma: 'xx', accion: 'zz' }]) for (const x of con(o)[0]) assert(x.texto && !/undefined|NaN/.test(x.texto));
+  for (const e of [null, { error: 'tope' }, { error: 'falla' }, {}]) assert.equal(B.conIA(pide, e, { lang: {}, ind: {} }, ahora).length, 1);
+  for (const l of B.LANGS) for (const k of [undefined, 0, 1, 2, 3, 4]) assert(!/undefined|NaN|\[object/.test(B.guiaIA(l, k, ahora)), l + k);
+}
 console.log('ok ·', vistos, 'pantallas');

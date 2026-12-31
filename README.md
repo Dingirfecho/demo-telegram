@@ -22,7 +22,11 @@ Tarifas de lista de Meta para Argentina desde el 1/10/2026, consultadas el 27/12
 
 ## Qué es de ejemplo
 
-La empresa, las personas, las propiedades y los avisos al canal son ficticios. En la página nada de lo que se escribe sale del navegador. El bot real no guarda los mensajes: recuerda solo el idioma y la industria de cada chat, y un tope de avisos.
+La empresa, las personas, las propiedades y los avisos al canal son ficticios. No se guardan mensajes, ni en la página ni en el bot: el bot recuerda solo el idioma y la industria de cada chat, y un tope de avisos.
+
+## IA
+
+Los audios, las fotos y el texto que los menús no resuelven solos van a Gemini (`gemini-3.5-flash-lite`, secreto `GEMINI_API_KEY`) por `POST /demo-telegram/ia` desde la página, y directo desde el bot. La IA transcribe, contesta y elige opciones; las pantallas y los precios salen siempre de `assets/motor.js` (`guiaIA`, `ESQUEMA_IA`, `conIA`). Topes por día: 40 mensajes por persona y 1.000 en total (`bot/tabla_uso.sql`).
 
 ## Poner en marcha el bot real
 

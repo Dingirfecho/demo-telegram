@@ -16,13 +16,33 @@
   /* ---------- chat simulado: usa Updates con la forma real de la Bot API ---------- */
   const CHAT = { id: 1001, type: 'private', first_name: 'Laura' };
   let mem, msgs, canal = [], teclas, nid, respuestas, registro;
-  function reiniciar() { cortar(false); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; mem = {}; msgs = []; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: `/start ${l}${ind}` }, '/start'); }
+  function reiniciar() { cortar(false); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; mem = {}; msgs = []; sesion++; espero = 0; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: `/start ${l}${ind}` }, '/start'); }
   const I = () => AIQBot.IND[ind], X = () => TX.ind[ind];
   function elegir(k) { ind = k; canal = []; corriendo++; reiniciar(); pintar(); }
-  function aplicar(update, quien) {
+  const IA = 'https://ybjquedtwkalgtrhovml.supabase.co/functions/v1/demo-telegram/ia';
+  let sesion = 0, espero = 0;
+  const base64 = b => new Promise((ok, mal) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = mal; f.readAsDataURL(b); });
+  const plano = x => { const d = new DOMParser().parseFromString(x, 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 400); };
+  async function pedirIA(a, archivo) {
+    const yo = sesion; espero++;
+    const antes = msgs.slice(0, -1).filter(m => m.texto).slice(-6).map(m => ({ yo: !!m.yo, texto: plano(m.texto) }));
+    let r; try {
+      const c = { lang: a.lang, ind: a.ind, tipo: a.tipo, texto: a.texto, antes };
+      if (archivo) { c.mime = archivo.type.split(';')[0].replace('mp4', 'm4a').replace('video/', 'audio/'); c.datos = await base64(archivo); }
+      r = await (await fetch(IA, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(40000) })).json();
+    } catch (e) { r = { error: 'falla' }; }
+    if (yo !== sesion) return; espero--;
+    registro.push(['ia', r]); ejecutar(AIQBot.conIA(a, r, mem));
+  }
+  function aplicar(update, quien, archivo) {
     if (mem.canal) mem.canal.ult = {};            // en la página no hace falta el tope por persona
     registro.push([quien, update]);
-    for (const a of AIQBot.responder(update, mem)) {
+    ejecutar(AIQBot.responder(update, mem), archivo);
+  }
+  function ejecutar(acciones, archivo) {
+    if (mem.canal) mem.canal.ult = {};
+    for (const a of acciones) {
+      if (a.accion === 'ia') { registro.push(['pide', { modelo: 'gemini-3.5-flash-lite', tipo: a.tipo, texto: a.texto }]); pedirIA(a, archivo); continue; }
       const { accion, ...r } = a; registro.push([accion, r]);
       if (accion === 'editar') { const m = msgs.find(m => m.id === a.mensaje); if (m) Object.assign(m, { texto: a.texto, filas: a.filas, nuevo: 1 }); }
       if (accion === 'enviar' || accion === 'teclado' || accion === 'quitar') msgs.push({ id: nid++, texto: a.texto, filas: a.filas, nuevo: 1 });
@@ -35,34 +55,41 @@
     const k = mem.ind[CHAT.id];                   // si cambia de industria desde el chat, la página lo sigue
     if (k !== undefined && k !== ind) { ind = k; pintar(); } else pintarChat();
   }
-  const mandar = (cuerpo, texto, html) => { const id = nid++; msgs.push({ id, yo: 1, texto: html || esc(texto) }); aplicar({ message: { message_id: id, chat: CHAT, ...cuerpo } }, 'message'); };
+  const mandar = (cuerpo, texto, html, archivo) => { const id = nid++; msgs.push({ id, yo: 1, texto: html || esc(texto) }); aplicar({ message: { message_id: id, chat: CHAT, ...cuerpo } }, 'message', archivo); };
   const tocar = (id, data) => aplicar({ callback_query: { id: 'cb' + Date.now(), data, message: { message_id: id, chat: CHAT } } }, 'callback_query');
   const ENVIO = {
-    voz: () => mandar({ voice: { duration: 6 } }, '▶ ▂▅▇▃▆▂▄▇▅▂ 0:06'), foto: () => mandar({ photo: [{ file_id: 'x' }] }, '🖼 IMG_2041.jpg'),
-    ubicacion: () => mandar({ location: { latitude: -34.58, longitude: -58.43 } }, '📍 -34.58, -58.43'), telefono: () => mandar({ contact: { phone_number: '+54 11 5555-1234' } }, '📱 +54 11 5555-1234'),
+    telefono: () => mandar({ contact: { phone_number: '+54 11 5555-1234' } }, '📱 +54 11 5555-1234'),
   };
-  /* ---------- audio, foto y ubicación de verdad: quedan en memoria del navegador, no se envían a ningún lado ---------- */
+  /* ---------- audio, foto y ubicación de verdad: el audio y la foto van a la IA (función demo-telegram/ia), que no los guarda; la ubicación se calcula acá ---------- */
   const local = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
   const avisar = x => { const p = $('#per'); if (p) { p.textContent = x || ''; p.hidden = !x; } };
   const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  const sinPermiso = k => { avisar(t('nop')); ENVIO[k](); };
+  const sinPermiso = () => avisar(t('nop'));
   function cortar(enviar) {
     const g = grab; pedido++; if (!g) return; grab = null; clearInterval(g.reloj); g.enviar = enviar;
     if (g.mr.state !== 'inactive') g.mr.stop(); g.flujo.getTracks().forEach(x => x.stop());
     if ($('#rec')) { $('#rec').hidden = true; $('#ent').hidden = false; }
+  }
+  async function achicar(f) {                     // la foto viaja con 1.280 px de lado como mucho, en JPEG y sin datos de la cámara
+    const i = new Image(); i.src = local(f); await i.decode();
+    const k = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+    return new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(), 'image/jpeg', .85));
   }
   const REAL = {
     async voz() {
       if (grab) return; const yo = ++pedido; avisar(t('permiso'));
       let flujo; try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { if (yo === pedido) sinPermiso('voz'); return; }
       if (yo !== pedido || !$('#rec')) return flujo.getTracks().forEach(x => x.stop());
-      let mr; try { mr = new MediaRecorder(flujo); } catch (e) { flujo.getTracks().forEach(x => x.stop()); return sinPermiso('voz'); }
+      let mr; try { mr = new MediaRecorder(flujo, { audioBitsPerSecond: 48000 }); } catch (e) { flujo.getTracks().forEach(x => x.stop()); return sinPermiso('voz'); }
       const partes = [], t0 = Date.now(), g = grab = { mr, flujo };
       mr.ondataavailable = e => e.data.size && partes.push(e.data);
       mr.onstop = () => {
         if (!g.enviar || !partes.length) return;
         const n = Math.max(1, Math.round((g.fin - t0) / 1000));
-        mandar({ voice: { duration: n } }, '', `🎙 ${mmss(n)}<audio controls src="${local(new Blob(partes, { type: mr.mimeType }))}"></audio>`);
+        const b = new Blob(partes, { type: mr.mimeType || 'audio/webm' });
+        mandar({ voice: { duration: n } }, '', `🎙 ${mmss(n)}<audio controls src="${local(b)}"></audio>`, b);
       };
       mr.start(); avisar(''); $('#ent').hidden = true; $('#rec').hidden = false; $('#seg').textContent = '0:00';
       g.reloj = setInterval(() => { const n = Math.floor((Date.now() - t0) / 1000); if ($('#seg')) $('#seg').textContent = mmss(n); if (n >= 60) { g.fin = Date.now(); cortar(true); } }, 250);
@@ -78,7 +105,7 @@
     },
     telefono: () => ENVIO.telefono(),
   };
-  const NOMBRE = { message: 'POST /webhook · message', callback_query: 'POST /webhook · callback_query', aviso: 'answerCallbackQuery', editar: 'editMessageText', enviar: 'sendMessage', teclado: 'sendMessage + ReplyKeyboard', quitar: 'sendMessage + ReplyKeyboardRemove', canal: 'sendMessage → @canal' };
+  const NOMBRE = { message: 'POST /webhook · message', callback_query: 'POST /webhook · callback_query', aviso: 'answerCallbackQuery', editar: 'editMessageText', enviar: 'sendMessage', teclado: 'sendMessage + ReplyKeyboard', quitar: 'sendMessage + ReplyKeyboardRemove', canal: 'sendMessage → @canal', pide: 'Gemini ←', ia: 'Gemini →' };
   const burbuja = m => `<div class="m${m.yo ? ' yo' : ''}${m.nuevo ? ' nuevo' : ''}"><div class="g">${m.texto}</div>${(m.filas || []).map(f => `<div class="kb">${f.map(([x, d]) => `<button data-cb="${esc(d)}" data-id="${m.id}">${esc(x)}</button>`).join('')}</div>`).join('')}</div>`;
   function pintarCanal() {
     const c = $('#canal'); if (!c) return;
@@ -87,7 +114,7 @@
   }
   function pintarChat() {
     const c = $('#chat'); if (!c) return;
-    c.innerHTML = msgs.map(burbuja).join(''); msgs.forEach(m => m.nuevo = 0);
+    c.innerHTML = msgs.map(burbuja).join('') + (espero > 0 ? `<div class="m"><div class="g pen">${AIQBot.T.pensando[L.indexOf(mem.lang[CHAT.id] || l)]}</div></div>` : ''); msgs.forEach(m => m.nuevo = 0);
     $('#tecl').innerHTML = (teclas || []).flat().map(([x, k]) => `<button data-tecla="${k}">${esc(x)}</button>`).join('');
     $('#tecl').hidden = !teclas; c.scrollTop = 1e6;
     $('#log').innerHTML = registro.map(([k, d]) => `<div><b>${NOMBRE[k]}</b> ${esc([...JSON.stringify(d)].slice(0, 170).join(''))}</div>`).join(''); $('#log').scrollTop = 1e6;
@@ -166,7 +193,6 @@
       elegir(2); await sigo(3500); ir(2); await sigo(3000);
       const y = l + '|y|2', z = l + '|z|2|1|1|', d = l + '|d|2|1|1|1';
       await cb(y); await cb(y + '|1'); await cb(z + '0'); await cb(z + '1', 2000); await cb(d); await cb(d + '|'); await cb(l + '|e', 4000);
-      ENVIO.voz(); await sigo(3500);
       ir(3); await sigo(6500); luego = true; pintar(); await sigo(7000);
       ir(4); await sigo(2500); for (const n of [10000, 20000, 30000]) { $('#r1').value = n; calc(); await sigo(1300); } await sigo(2500);
       ir(5); await sigo(8000); ir(6); await sigo(5000); auto = 0; pintar();
@@ -203,7 +229,7 @@
   });
   document.addEventListener('change', e => {
     if (e.target.id !== 'arch') return; const f = e.target.files[0]; e.target.value = '';
-    if (f && f.type.startsWith('image/')) mandar({ photo: [{ file_id: 'local', file_size: f.size }] }, '', `<img src="${local(f)}" alt="🖼 ${esc(f.name)}">`);
+    if (f) achicar(f).then(b => mandar({ photo: [{ file_id: 'local', file_size: b.size }] }, '', `<img src="${local(b)}" alt="🖼 ${esc(f.name)}">`, b), () => avisar(t('noFoto')));
   });
   document.addEventListener('input', e => { if (e.target.type === 'range') { parar(); calc(); } });
   document.addEventListener('load', e => { if (e.target.closest && e.target.closest('#chat')) $('#chat').scrollTop = 1e6; }, true);
