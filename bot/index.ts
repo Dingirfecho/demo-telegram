@@ -22,7 +22,8 @@ async function leer(chat) {
   const r = await fetch(`${base}?id=in.("chat:${chat}",canal)&select=id,dato`, { headers: llave });
   if (!r.ok) throw new Error("leer " + r.status);
   const f = Object.fromEntries((await r.json()).map((x) => [x.id, x.dato]));
-  return { lang: f["chat:" + chat] ? { [chat]: f["chat:" + chat] } : {}, canal: f.canal };
+  const g = /^([a-z]{2})(\d?)$/.exec(f["chat:" + chat] ?? ""); // "es" o "es2": idioma e industria
+  return { lang: g ? { [chat]: g[1] } : {}, ind: g?.[2] ? { [chat]: +g[2] } : {}, canal: f.canal };
 }
 async function guardar(filas) {
   const r = await fetch(base, { method: "POST", headers: { ...llave, prefer: "resolution=merge-duplicates" }, body: JSON.stringify(filas.map((f) => ({ ...f, visto_en: new Date().toISOString() }))) });
@@ -57,6 +58,12 @@ Deno.serve(async (req) => {
     for (const [l, [m, i]] of Object.entries(COMANDOS)) {
       await tg("setMyCommands", { commands: [{ command: "menu", description: m }, { command: "start", description: i }], ...(l && { language_code: l }) });
     }
+    // Lo que se lee al abrir el bot, antes de tocar Iniciar
+    for (const [i, d] of Bot.PRESENTA.entries()) {
+      const cual = Bot.LANGS[i] === "en" ? {} : { language_code: Bot.LANGS[i] };
+      await tg("setMyDescription", { description: d, ...cual });
+      await tg("setMyShortDescription", { short_description: d.split(". ")[0].split("। ")[0].slice(0, 90) + " · telegram.ai-q.fit", ...cual });
+    }
     const yo = (await tg("getMe", {})).result, c = CANAL ? await tg("getChat", { chat_id: CANAL }) : {};
     const m = c.ok && yo ? (await tg("getChatMember", { chat_id: CANAL, user_id: yo.id })).result : null;
     return Response.json({ webhook: w.ok === true, bot: yo?.username ?? null, canal: c.result?.username ?? null, tipo: c.result?.type ?? null,
@@ -66,10 +73,10 @@ Deno.serve(async (req) => {
   try {
     const u = await req.json(), chat = (u.callback_query?.message ?? u.message)?.chat?.id;
     if (!Number.isInteger(chat)) return new Response("ok");
-    const mem = await leer(chat), antes = mem.lang[chat], n = mem.canal?.n, dia = mem.canal?.dia;
+    const mem = await leer(chat), ver = () => mem.lang[chat] && mem.lang[chat] + (mem.ind[chat] ?? ""), antes = ver(), n = mem.canal?.n, dia = mem.canal?.dia;
     for (const a of Bot.responder(u, mem)) await hacer(a);
     const filas = [];
-    if (mem.lang[chat] && mem.lang[chat] !== antes) filas.push({ id: "chat:" + chat, dato: mem.lang[chat] });
+    if (ver() && ver() !== antes) filas.push({ id: "chat:" + chat, dato: ver() });
     if (mem.canal && (mem.canal.n !== n || mem.canal.dia !== dia)) filas.push({ id: "canal", dato: mem.canal });
     if (filas.length) await guardar(filas);
   } catch (e) { console.error(String(e)); }

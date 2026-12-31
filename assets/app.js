@@ -3,7 +3,10 @@
   const q = new URLSearchParams(location.search);
   let guard; try { guard = localStorage.getItem('aiq-tg-lang'); } catch (e) {}
   let l = [q.get('lang'), guard, (navigator.language || '').slice(0, 2)].find(x => L.includes(x)) || 'en';
-  let paso = 0, auto = 0, luego = false;
+  let paso = 0, auto = 0, luego = false, ind = +q.get('ind') || 0;
+  let corriendo = 0;
+  const CONTACTO = { wa: '541128575753', mail: 'consulting@ai-q.fit' };
+  if (!AIQBot.IND[ind]) ind = 0;
   const v = a => a[L.indexOf(l)], t = k => v(TX[k]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const LOC = { es: 'es-AR', en: 'en-US', pt: 'pt-BR', fr: 'fr-FR', el: 'el-GR', hi: 'en-IN' };
@@ -13,7 +16,9 @@
   /* ---------- chat simulado: usa Updates con la forma real de la Bot API ---------- */
   const CHAT = { id: 1001, type: 'private', first_name: 'Laura' };
   let mem, msgs, canal = [], teclas, nid, respuestas, registro;
-  function reiniciar() { mem = {}; msgs = []; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: '/start' }, '/start'); }
+  function reiniciar() { mem = {}; msgs = []; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: `/start ${l}${ind}` }, '/start'); }
+  const I = () => AIQBot.IND[ind], X = () => TX.ind[ind];
+  function elegir(k) { ind = k; canal = []; corriendo++; reiniciar(); pintar(); }
   function aplicar(update, quien) {
     if (mem.canal) mem.canal.ult = {};            // en la página no hace falta el tope por persona
     registro.push([quien, update]);
@@ -27,7 +32,8 @@
       if (!['aviso', 'canal'].includes(accion)) respuestas++;
     }
     registro = registro.slice(-40);
-    pintarChat();
+    const k = mem.ind[CHAT.id];                   // si cambia de industria desde el chat, la página lo sigue
+    if (k !== undefined && k !== ind) { ind = k; pintar(); } else pintarChat();
   }
   const mandar = (cuerpo, texto) => { const id = nid++; msgs.push({ id, yo: 1, texto: esc(texto) }); aplicar({ message: { message_id: id, chat: CHAT, ...cuerpo } }, 'message'); };
   const tocar = (id, data) => aplicar({ callback_query: { id: 'cb' + Date.now(), data, message: { message_id: id, chat: CHAT } } }, 'callback_query');
@@ -50,33 +56,38 @@
     $('#log').innerHTML = registro.map(([k, d]) => `<div><b>${NOMBRE[k]}</b> ${esc([...JSON.stringify(d)].slice(0, 170).join(''))}</div>`).join(''); $('#log').scrollTop = 1e6;
     pintarCanal();
   }
-  const telCanal = () => `<div class="tel canal"><div class="tcab"><span class="av">CS</span><div><b>${t('canal')}</b><small>${t('canalS')}</small></div></div><div class="msgs" id="canal" aria-live="polite"></div></div>`;
-  const enlaces = () => (CONFIG.bot ? `<a class="btn pri" href="https://t.me/${CONFIG.bot}" target="_blank" rel="noopener">${t('abrir')}</a>` : '') + (CONFIG.canal ? `<a class="btn" href="https://t.me/${CONFIG.canal}" target="_blank" rel="noopener">${t('verCanal')}</a>` : '');
+  const telCanal = () => `<div class="tel canal"><div class="tcab"><span class="av">${I().av}</span><div><b>${t('canal')} · ${v(I().nom)}</b><small>${t('canalS')}</small></div></div><div class="msgs" id="canal" aria-live="polite"></div></div>`;
+  const tarjeta = (href, titulo, texto, boton, pri) => `<div class="cd"><div class="ch">${titulo}</div><div class="cb"><p>${texto}</p><div class="acc"><a class="btn${pri ? ' pri' : ''}" href="${esc(href)}" target="_blank" rel="noopener">${boton}</a></div></div></div>`;
 
   /* ---------- pasos ---------- */
   const PASOS = [
-    () => `<div class="g2"><div><h1>${t('h1')}</h1><p class="lead">${t('lead0')}</p><div class="acc"><button class="btn pri" data-ir="2">${t('probar')}</button>${enlaces().replace('btn pri', 'btn')}</div></div>
-      <div class="cd"><div class="ch">${t('caso')}</div><div class="cb">${TX.casoF.map(([a, b]) => `<div class="fila"><span>${v(a)}</span><span>${v(b)}</span></div>`).join('')}</div></div></div>`,
-    () => `<h2>${t('h2a')}</h2><p class="lead">${t('lead1')}</p><div class="g3">
-      <form class="cd" id="form"><div class="ch">${t('form')}</div><div class="cb"><h3 style="font:600 18px var(--disp);margin-bottom:12px">${t('anun')}</h3>
-      <label>${t('fNom')}<input type="text" name="n" maxlength="60" value="Laura Gómez" autocomplete="off"></label><label>${t('fTel')}<input type="text" name="t" maxlength="30" value="+54 11 5555-1234" autocomplete="off"></label><label>${t('fBus')}<input type="text" name="b" maxlength="120" value="${t('vBus')}" autocomplete="off"></label>
-      <button class="btn pri">${t('enviar')}</button></div></form>
+    () => `<h1>${t('h1')}</h1><p class="lead">${t('lead0')}</p><div class="acc" style="margin:0 0 26px"><button class="btn pri gde" data-ir="1">${t('probar')}</button></div>
+      <div class="g3 tres">${TX.que.map(([a, b]) => `<div class="cd"><div class="ch">${v(a)}</div><div class="cb"><p>${v(b)}</p></div></div>`).join('')}</div>`,
+    () => `<h2>${t('h2i')}</h2><p class="lead">${t('leadI')}</p><div class="inds">${AIQBot.IND.map((n, k) => `<button data-ind="${k}" class="${k === ind ? 'on' : ''}" aria-pressed="${k === ind}"><i>${n.e}</i><b>${v(n.rub)}</b><span>${v(n.que)}</span></button>`).join('')}</div>
+      <div class="acc" style="margin:0 0 30px"><button class="btn pri gde" data-ir="2">${t('hablar')}</button></div>
+      <h2>${t('h2a')}</h2><p class="lead">${t('lead1')}</p><div class="g3">
+      <form class="cd" id="form"><div class="ch">${t('form')}</div><div class="cb"><h3 style="font:600 18px var(--disp);margin-bottom:12px">${v(X().anun)}</h3>
+      <label>${t('fNom')}<input type="text" name="n" maxlength="60" value="Laura Gómez" autocomplete="off"></label><label>${t('fTel')}<input type="text" name="t" maxlength="30" value="+54 11 5555-1234" autocomplete="off"></label><label>${t('fBus')}<input type="text" name="b" maxlength="120" value="${v(X().bus)}" autocomplete="off"></label>
+      <button class="btn">${t('enviar')}</button></div></form>
       <div id="nodos">${TX.nodos.map(([a, b]) => `<div class="nodo"><b>${v(a)}</b>${v(b)}</div>`).join('')}</div>${telCanal()}</div>`,
-    () => `<div class="gc"><div class="tel"><div class="tcab"><span class="av">CS</span><div><b>Casa Sur</b><small>${t('botS')}</small></div></div><div class="msgs" id="chat" aria-live="polite"></div><div class="tecl" id="tecl" hidden></div><form class="ent" id="ent"><input name="x" maxlength="200" placeholder="${t('msj')}" aria-label="${t('msj')}" autocomplete="off"><button aria-label="${t('enviar')}">➤</button></form></div>
+    () => `<div class="gc"><div class="tel"><div class="tcab"><span class="av">${I().av}</span><div><b>${v(I().nom)}</b><small>${t('botS')}</small></div></div><div class="msgs" id="chat" aria-live="polite"></div><div class="tecl" id="tecl" hidden></div><form class="ent" id="ent"><input name="x" maxlength="200" placeholder="${t('msj')}" aria-label="${t('msj')}" autocomplete="off"><button aria-label="${t('enviar')}">➤</button></form></div>
       <div><h2>${t('h2b')}</h2><p class="lead">${t('lead2')}</p><div class="chips">${TX.chips.map((c, i) => `<button data-chip="${i}">${v(c)}</button>`).join('')}</div>${telCanal()}
-      <div class="log" id="log" role="log" aria-label="${t('log')}" tabindex="0"></div><p class="fu">${t('log')} · Telegram Bot API</p><div class="acc">${enlaces()}</div></div></div>`,
+      <div class="log" id="log" role="log" aria-label="${t('log')}" tabindex="0"></div><p class="fu">${t('log')} · Telegram Bot API</p></div></div>`,
     () => {
-      const i = L.indexOf(l), B = AIQBot.T, op = ['bBuscar', 'bReq', 'bPersona', 'bFormas', 'bIdioma'].map(k => B[k][i]);
+      const i = L.indexOf(l), B = AIQBot.T, op = [ind ? I().acc[i] : B.bBuscar[i], ind ? I().inf[i] : B.bReq[i], B.bPersona[i], B.bFormas[i], B.bIdioma[i]], seg = v(X().seg);
       const kb = f => f.map(r => `<div class="kb">${r.map(x => `<span>${x}</span>`).join('')}</div>`).join('');
       const c = respuestas * 0.026;
       return `<h2>${t('h2c')}</h2><div class="tg" style="margin-top:14px"><button data-luego="0" class="${luego ? '' : 'on'}" aria-pressed="${!luego}">${t('ahora')}</button><button data-luego="1" class="${luego ? 'on' : ''}" aria-pressed="${luego}">${t('desp')}</button></div>
-      <div class="gm"><div><div class="ch">Telegram</div><div class="mini"><div class="g">${luego ? t('seg') : t('menuTx')}</div>${luego ? kb([[B.bVisita[i]]]) : kb([[op[0]], [op[1], op[2]], [op[3]], [op[4]]])}<div class="nota">${t(luego ? 'nTg2' : 'nTg1')}</div></div></div>
-      <div><div class="ch">WhatsApp</div><div class="mini wa"><div class="g">${luego ? `<s>${t('seg')}</s>` : t('menuTx')}</div>${luego ? kb([[t('plant') + ' · USD ' + num(.0618, 4)]]) : kb([[op[0]], [op[1]], ['☰ ' + t('opc')]])}<div class="nota">${t(luego ? 'nWa2' : 'nWa1')}</div></div></div></div>
-      ${respuestas > 1 ? `<p class="nota" style="font-size:14px;margin-top:20px">${t('tuyo').replace('{n}', respuestas).replace('{c}', num(c, 2))}</p>` : ''}`;
+      <div class="gm"><div><div class="ch">Telegram</div><div class="mini"><div class="g">${luego ? seg : t('menuTx')}</div>${luego ? kb([[ind ? I().fin[i] : B.bVisita[i]]]) : kb([[op[0]], [op[1], op[2]], [op[3]], [op[4]]])}<div class="nota">${t(luego ? 'nTg2' : 'nTg1')}</div></div></div>
+      <div><div class="ch">WhatsApp</div><div class="mini wa"><div class="g">${luego ? `<s>${seg}</s>` : t('menuTx')}</div>${luego ? kb([[t('plant') + ' · USD ' + num(.0618, 4)]]) : kb([[op[0]], [op[1]], ['☰ ' + t('opc')]])}<div class="nota">${t(luego ? 'nWa2' : 'nWa1')}</div></div></div></div>
+      ${respuestas > 2 ? `<p class="nota" style="font-size:14px;margin-top:20px">${t('tuyo').replace('{n}', respuestas).replace('{c}', num(c, 2))}</p>` : ''}`;
     },
     () => `<h2>${t('h2d')}</h2><div class="gm" style="margin-top:18px"><div><label>${t('s1')}: <b id="o1"></b><input type="range" id="r1" min="0" max="50000" step="500" value="${num1[0]}"></label></div><div><label>${t('s2')}: <b id="o2"></b><input type="range" id="r2" min="0" max="20000" step="250" value="${num1[1]}"></label></div>
       <div class="cd"><div class="ch">WhatsApp</div><div class="cb"><p class="gran" id="tot"></p><p>${t('mes')}</p><p class="fu" id="cta"></p></div></div><div class="cd"><div class="ch">Telegram</div><div class="cb"><p class="gran" style="color:var(--accent)">USD 0</p><p>${t('mes')}</p><p class="fu">${t('gratis')}</p></div></div></div><p class="fu" style="max-width:90ch">${t('fuente')}</p>`,
-    () => `<h2>${t('h2e')}</h2><div class="tw" style="margin-top:14px" tabindex="0"><table><thead><tr><th></th><th>Telegram</th><th>WhatsApp (API)</th></tr></thead><tbody>${TX.tabla.map(([a, b, c, g]) => `<tr><td>${v(a)}</td><td class="${g === 1 ? 'si' : ''}">${v(b)}</td><td class="${g === 2 ? 'si' : ''}">${v(c)}</td></tr>`).join('')}</tbody></table></div><p class="nota" style="font-size:14px">${t('cierre')}</p><div class="acc">${enlaces() || `<button class="btn pri" data-ir="2">${t('probar')}</button>`}</div>`,
+    () => `<h2>${t('h2e')}</h2><div class="tw" style="margin-top:14px" tabindex="0"><table><thead><tr><th></th><th>Telegram</th><th>WhatsApp (API)</th></tr></thead><tbody>${TX.tabla.map(([a, b, c, g]) => `<tr><td>${v(a)}</td><td class="${g === 1 ? 'si' : ''}">${v(b)}</td><td class="${g === 2 ? 'si' : ''}">${v(c)}</td></tr>`).join('')}</tbody></table></div><p class="nota" style="font-size:14px">${t('cierre')}</p><p class="fu">${t('regla')} <a href="https://business.whatsapp.com/policy" target="_blank" rel="noopener">${t('regla1')}</a> · <a href="https://www.argentina.gob.ar/normativa/nacional/norma-233066/texto" target="_blank" rel="noopener">${t('regla2')}</a></p>
+      <h2 style="margin-top:30px">${t('h2s')}</h2><div class="gm" style="margin-top:14px">${tarjeta(`https://t.me/${CONFIG.bot}?start=${l}${ind}`, v(TX.pasos[2]), t('sBot'), t('abrir'))}${tarjeta('https://t.me/' + CONFIG.canal, t('canalS'), t('sCan'), t('verCanal'))}</div>
+      <div class="acc" style="margin-top:26px"><button class="btn pri gde" data-ir="6">${t('quiero')}</button></div>`,
+    () => `<h2>${t('h2k')}</h2><p class="lead">${t('leadK')}</p><div class="gm">${tarjeta(`https://wa.me/${CONTACTO.wa}?text=` + encodeURIComponent(t('waTx') + v(I().rub)), 'WhatsApp', t('kWa'), 'WhatsApp →', 1)}${tarjeta('mailto:' + CONTACTO.mail, 'Mail', t('kMail'), CONTACTO.mail)}${tarjeta('https://ai-q.fit/', 'AI-Q', t('kWeb'), 'ai-q.fit →')}${tarjeta('https://automascore.com/', 'AutomaScore', t('kAuto'), 'automascore.com →')}</div>`,
   ];
   let num1 = [5000, 2000];
   function calc() {
@@ -93,17 +104,16 @@
     $('#steps').innerHTML = TX.pasos.map((p, i) => `<button data-ir="${i}" class="${i === paso ? 'on' : ''}" ${i === paso ? 'aria-current="step"' : ''}><i>0${i}</i>${v(p)}</button>`).join('');
     $('#b-prev').disabled = !paso; $('#b-next').disabled = paso === PASOS.length - 1; $('#b-play').textContent = t(auto ? 'stop' : 'play');
     stage.innerHTML = PASOS[paso](); pintarChat(); pintarCanal(); calc();
-    const on = $('#steps .on'); $('#steps').scrollLeft = on.offsetLeft - 40;
+    corriendo++; const on = $('#steps .on'); $('#steps').scrollLeft = on.offsetLeft - 40;
   }
-  function ir(n) { paso = Math.max(0, Math.min(PASOS.length - 1, n)); pintar(); }
+  function ir(n) { paso = Math.max(0, Math.min(PASOS.length - 1, n)); pintar(); if ($('#steps').getBoundingClientRect().top < 0) $('#steps').scrollIntoView(); }
 
-  let corriendo = 0;
   async function enviarForm() {
     const f = $('#form'), yo = ++corriendo; if (!f) return;
     const d = Object.fromEntries(new FormData(f)), nodos = [...document.querySelectorAll('.nodo')];
     nodos.forEach(n => n.classList.remove('on'));
     for (const n of nodos) { n.classList.add('on'); await espera(650); if (yo !== corriendo || !n.isConnected) return; }
-    canal.push({ nuevo: 1, texto: `🟢 <b>${t('nuevo')}</b>\n${t('anun')}\n${t('fNom')}: ${esc(d.n)}\n${t('fTel')}: ${esc(d.t)}\n${esc(d.b)}` }); pintarCanal();
+    canal.push({ nuevo: 1, texto: `🟢 <b>${t('nuevo')}</b>\n${v(I().nom)}: ${v(X().anun)}\n${t('fNom')}: ${esc(d.n)}\n${t('fTel')}: ${esc(d.t)}\n${esc(d.b)}` }); pintarCanal();
   }
 
   /* ---------- recorrido automático ---------- */
@@ -111,14 +121,15 @@
     const yo = ++auto + 0; const sigo = async ms => { await espera(ms); if (auto !== yo) throw 0; };
     const cb = async (parte, ms = 1500) => { const b = [...document.querySelectorAll('#chat [data-cb]')].filter(b => b.dataset.cb.startsWith(parte)).pop(); if (b) tocar(+b.dataset.id, b.dataset.cb); await sigo(ms); };
     try {
-      luego = false; canal = []; ir(0); await sigo(6000);
-      ir(1); await sigo(1800); enviarForm(); await sigo(6500);
-      reiniciar(); ir(2); await sigo(1500);
-      await cb(l + '|m'); await cb(l + '|b'); await cb(l + '|b|a'); await cb(l + '|b|a|2'); await cb(l + '|b|a|2|0'); await cb(l + '|r|a|2|0|1', 2000); await cb(l + '|r|a|2|0|1|1', 2000); await cb(l + '|v'); await cb(l + '|v|a|2|0|1|1|'); await cb(l + '|c', 4000);
+      luego = false; ir(0); elegir(0); await sigo(6000);
+      ir(1); await sigo(2500); $('#form').scrollIntoView({ block: 'center' }); enviarForm(); await sigo(6500);
+      elegir(2); await sigo(3500); ir(2); await sigo(3000);
+      const y = l + '|y|2', z = l + '|z|2|1|1|', d = l + '|d|2|1|1|1';
+      await cb(y); await cb(y + '|1'); await cb(z + '0'); await cb(z + '1', 2000); await cb(d); await cb(d + '|'); await cb(l + '|e', 4000);
       ENVIO.voz(); await sigo(3500);
       ir(3); await sigo(6500); luego = true; pintar(); await sigo(7000);
       ir(4); await sigo(2500); for (const n of [10000, 20000, 30000]) { $('#r1').value = n; calc(); await sigo(1300); } await sigo(2500);
-      ir(5); await sigo(8000); auto = 0; pintar();
+      ir(5); await sigo(8000); ir(6); await sigo(5000); auto = 0; pintar();
     } catch (e) { if (e) throw e; }
   }
   let turno = 0;
@@ -129,18 +140,18 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (b.id === 'b-play') return alternar();
     if (b.id) { parar(); return ir(paso + (b.id === 'b-next' ? 1 : -1)); }
-    if (d.l || d.ir || d.cb || d.tecla !== undefined || d.chip || d.luego) parar();
-    if (d.l) { l = d.l; try { localStorage.setItem('aiq-tg-lang', l); } catch (e) {} pintar(); }
+    if (d.l || d.ir || d.ind || d.cb || d.tecla !== undefined || d.chip || d.luego) parar();
+    if (d.l) { l = d.l; try { localStorage.setItem('aiq-tg-lang', l); } catch (e) {} elegir(ind); }
+    else if (d.ind) elegir(+d.ind);
     else if (d.ir) ir(+d.ir);
     else if (d.cb) tocar(+d.id, d.cb);
     else if (d.tecla !== undefined) d.tecla ? ENVIO[d.tecla]() : mandar({ text: b.textContent }, b.textContent);
     else if (d.luego) { luego = d.luego === '1'; pintar(); }
     else if (d.chip) {
       const i = +d.chip; if (i === 7) return reiniciar();
-      if (!mem.lang || !mem.lang[CHAT.id]) tocar(msgs.at(-1).id, l + '|m');
-      const id = L.indexOf(mem.lang[CHAT.id]), ej = AIQBot.T.menu[id].match(/<i>(.*?)<\/i>/)[1];
+            const id = L.indexOf(mem.lang[CHAT.id]), ej = AIQBot.pantalla(AIQBot.inicio(L[id], ind)).texto.match(/<i>(.*?)<\/i>/)[1];
       [() => mandar({ text: '/menu' }, '/menu'), () => mandar({ text: ej }, ej), ENVIO.voz, ENVIO.foto, ENVIO.ubicacion, ENVIO.telefono, () => mandar({ text: '/menu' }, '/menu')][i]();
-      if (i === 0) tocar(msgs.at(-1).id, L[id] + '|b');
+      if (i === 0) tocar(msgs.at(-1).id, L[id] + (ind ? '|y|' + ind : '|b'));
     }
   });
   document.addEventListener('submit', e => {

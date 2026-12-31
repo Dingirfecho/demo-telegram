@@ -18,9 +18,11 @@ const chat = { id: 77, type: 'private' }, toque = data => mandar({ callback_quer
 assert.equal(await mandar({ message: { chat, text: 'x' } }, 'otro'), 403); assert.equal(tg.length, 0);
 await mandar({ message: { message_id: 1, chat, text: '/start' } });
 assert.equal(tg[0][1].reply_markup.inline_keyboard.flat().length, 6);
-await toque('fr|m'); assert.deepEqual(tg.map(x => x[0]), ['answerCallbackQuery', 'editMessageText']); assert.equal(base['chat:77'], 'fr');
+await toque('fr|g'); assert.equal(base['chat:77'], 'fr'); await toque('fr|m'); assert.deepEqual(tg.map(x => x[0]), ['answerCallbackQuery', 'editMessageText']); assert.equal(base['chat:77'], 'fr0');
 await mandar({ message: { message_id: 4, chat, text: 'louer 2 pièces à Palermo' } }); assert(tg[0][1].text.includes('Palermo · 2 pièces'));
-await toque('fr|f'); assert(tg[1][1].reply_markup.keyboard[0][0].request_location && tg[1][1].reply_markup.keyboard[1][0].request_contact);
+await toque('fr|x|3'); assert.equal(base['chat:77'], 'fr3');
+await mandar({ message: { message_id: 5, chat, text: 'Chemises, M' } }); assert(tg[0][1].text.includes('Chemises · M'));
+await toque('fr|m'); await toque('fr|f'); assert(tg[1][1].reply_markup.keyboard[0][0].request_location && tg[1][1].reply_markup.keyboard[1][0].request_contact);
 await toque('fr|c|a|2|0|1|0|20261229|1'); assert.equal(tg[2][1].chat_id, '@canal'); assert.equal(base.canal.n, 1);
 await toque('fr|c|a|2|0|1|0|20261229|1'); assert.equal(tg.length, 2, 'tope por persona');
 assert.equal(await mandar({ raro: 1 }), 200); assert.equal(await mandar({ message: { chat: { id: -5, type: 'group' }, text: 'a' } }), 200); assert.equal(tg.length, 0);
