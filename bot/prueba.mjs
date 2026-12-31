@@ -33,7 +33,7 @@ await toque('fr|c|a|2|0|1|0|20261229|1'); assert.equal(tg.length, 2, 'tope por p
 assert.equal(await mandar({ raro: 1 }), 200); assert.equal(await mandar({ message: { chat: { id: -5, type: 'group' }, text: 'a' } }), 200); assert.equal(tg.length, 0);
 // IA desde Telegram y desde la página
 const voz = { message: { message_id: 9, chat: { id: 88, type: 'private' }, voice: { file_id: 'f', duration: 3, mime_type: 'audio/ogg' } } };
-base['chat:88'] = 'es2'; gem = { oido: 'mesa para cuatro', idioma: 'es', respuesta: 'Va', accion: 'mostrar', industria: 2, dicho: ['a', 'b'], a: 1, b: 0, c: -1, d: -1, dia: '', hora: -1 };
+base['chat:88'] = 'es2'; gem = { oido: 'mesa para cuatro', idioma: 'es', respuesta: 'Va', accion: 'mostrar', industria: 2, dicho: ['a', 'b'], a: 1, b: 0, c: -1, d: -1, dia: '', hora: '' };
 await mandar(voz); assert.deepEqual(tg.map(x => x[0]), ['sendChatAction', 'sendMessage', 'sendMessage']); assert(tg[1][1].text.includes('mesa para cuatro') && tg[2][1].text.includes('4 personas'));
 assert.deepEqual(gemPidio.contents[0].parts.at(-1), { inlineData: { mimeType: 'audio/ogg', data: 'AQID' } });
 turno = false; await mandar(voz); assert.equal(tg.at(-1)[1].text, globalThis.AIQBot.T.iaTope[0]); turno = true;
