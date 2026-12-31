@@ -333,7 +333,8 @@ No inventes datos, precios, descuentos ni promesas que no estén arriba: si no l
     const dicho = Array.isArray(r.dicho) ? r.dicho : [], p = ped && ped.k === k ? { ...ped } : { k };
     for (const x of ['a', 'b', 'c', 'd']) if (dicho.includes(x) && Number.isInteger(r[x]) && r[x] >= 0 && r[x] <= 3) p[x] = r[x];
     let mal = ''; const dia = String(r.dia ?? ''), hora = String(r.hora ?? '');
-    if (dicho.includes('dia')) { delete p.dia; if (diaVale(k, dia, ahora)) p.dia = dia; else if (/^20\d{6}$/.test(dia) && !isNaN(aDia(dia))) mal = 'dia'; }
+    // A veces la IA anota el día y se olvida de marcarlo como dicho: si no se puede, igual hay que avisar
+    if (dicho.includes('dia') || (dia && !diaVale(k, dia, ahora))) { delete p.dia; if (diaVale(k, dia, ahora)) p.dia = dia; else if (/^20\d{6}$/.test(dia) && !isNaN(aDia(dia))) mal = 'dia'; }
     if (dicho.includes('hora') && hora) p.hora = hora;
     if (p.hora && !horaVale(k, p.dia, p.hora, ahora)) { if (!mal) mal = 'hora:' + p.hora; delete p.hora; }
     p.t = ahora; return [p, mal];
