@@ -4,7 +4,7 @@
   let guard; try { guard = localStorage.getItem('aiq-tg-lang'); } catch (e) {}
   let l = [q.get('lang'), guard, (navigator.language || '').slice(0, 2)].find(x => L.includes(x)) || 'en';
   let paso = 0, auto = 0, luego = false, ind = +q.get('ind') || 0;
-  let corriendo = 0;
+  let corriendo = 0, grab = null, pedido = 0, urls = [];
   const CONTACTO = { wa: '541128575753', mail: 'consulting@ai-q.fit' };
   if (!AIQBot.IND[ind]) ind = 0;
   const v = a => a[L.indexOf(l)], t = k => v(TX[k]);
@@ -16,7 +16,7 @@
   /* ---------- chat simulado: usa Updates con la forma real de la Bot API ---------- */
   const CHAT = { id: 1001, type: 'private', first_name: 'Laura' };
   let mem, msgs, canal = [], teclas, nid, respuestas, registro;
-  function reiniciar() { mem = {}; msgs = []; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: `/start ${l}${ind}` }, '/start'); }
+  function reiniciar() { cortar(false); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; mem = {}; msgs = []; teclas = null; nid = 1; respuestas = 0; registro = []; mandar({ text: `/start ${l}${ind}` }, '/start'); }
   const I = () => AIQBot.IND[ind], X = () => TX.ind[ind];
   function elegir(k) { ind = k; canal = []; corriendo++; reiniciar(); pintar(); }
   function aplicar(update, quien) {
@@ -35,11 +35,48 @@
     const k = mem.ind[CHAT.id];                   // si cambia de industria desde el chat, la página lo sigue
     if (k !== undefined && k !== ind) { ind = k; pintar(); } else pintarChat();
   }
-  const mandar = (cuerpo, texto) => { const id = nid++; msgs.push({ id, yo: 1, texto: esc(texto) }); aplicar({ message: { message_id: id, chat: CHAT, ...cuerpo } }, 'message'); };
+  const mandar = (cuerpo, texto, html) => { const id = nid++; msgs.push({ id, yo: 1, texto: html || esc(texto) }); aplicar({ message: { message_id: id, chat: CHAT, ...cuerpo } }, 'message'); };
   const tocar = (id, data) => aplicar({ callback_query: { id: 'cb' + Date.now(), data, message: { message_id: id, chat: CHAT } } }, 'callback_query');
   const ENVIO = {
     voz: () => mandar({ voice: { duration: 6 } }, '▶ ▂▅▇▃▆▂▄▇▅▂ 0:06'), foto: () => mandar({ photo: [{ file_id: 'x' }] }, '🖼 IMG_2041.jpg'),
     ubicacion: () => mandar({ location: { latitude: -34.58, longitude: -58.43 } }, '📍 -34.58, -58.43'), telefono: () => mandar({ contact: { phone_number: '+54 11 5555-1234' } }, '📱 +54 11 5555-1234'),
+  };
+  /* ---------- audio, foto y ubicación de verdad: quedan en memoria del navegador, no se envían a ningún lado ---------- */
+  const local = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+  const avisar = x => { const p = $('#per'); if (p) { p.textContent = x || ''; p.hidden = !x; } };
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const sinPermiso = k => { avisar(t('nop')); ENVIO[k](); };
+  function cortar(enviar) {
+    const g = grab; pedido++; if (!g) return; grab = null; clearInterval(g.reloj); g.enviar = enviar;
+    if (g.mr.state !== 'inactive') g.mr.stop(); g.flujo.getTracks().forEach(x => x.stop());
+    if ($('#rec')) { $('#rec').hidden = true; $('#ent').hidden = false; }
+  }
+  const REAL = {
+    async voz() {
+      if (grab) return; const yo = ++pedido; avisar(t('permiso'));
+      let flujo; try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { if (yo === pedido) sinPermiso('voz'); return; }
+      if (yo !== pedido || !$('#rec')) return flujo.getTracks().forEach(x => x.stop());
+      let mr; try { mr = new MediaRecorder(flujo); } catch (e) { flujo.getTracks().forEach(x => x.stop()); return sinPermiso('voz'); }
+      const partes = [], t0 = Date.now(), g = grab = { mr, flujo };
+      mr.ondataavailable = e => e.data.size && partes.push(e.data);
+      mr.onstop = () => {
+        if (!g.enviar || !partes.length) return;
+        const n = Math.max(1, Math.round((g.fin - t0) / 1000));
+        mandar({ voice: { duration: n } }, '', `🎙 ${mmss(n)}<audio controls src="${local(new Blob(partes, { type: mr.mimeType }))}"></audio>`);
+      };
+      mr.start(); avisar(''); $('#ent').hidden = true; $('#rec').hidden = false; $('#seg').textContent = '0:00';
+      g.reloj = setInterval(() => { const n = Math.floor((Date.now() - t0) / 1000); if ($('#seg')) $('#seg').textContent = mmss(n); if (n >= 60) { g.fin = Date.now(); cortar(true); } }, 250);
+    },
+    foto() { avisar(''); $('#arch').click(); },
+    ubicacion() {
+      if (!navigator.geolocation) return sinPermiso('ubicacion');
+      const yo = ++pedido; avisar(t('permiso'));
+      navigator.geolocation.getCurrentPosition(p => {
+        if (yo !== pedido) return; avisar(''); const la = +p.coords.latitude.toFixed(3), lo = +p.coords.longitude.toFixed(3);
+        mandar({ location: { latitude: la, longitude: lo } }, `📍 ${la}, ${lo}`);
+      }, () => { if (yo === pedido) sinPermiso('ubicacion'); }, { timeout: 15000, maximumAge: 60000 });
+    },
+    telefono: () => ENVIO.telefono(),
   };
   const NOMBRE = { message: 'POST /webhook · message', callback_query: 'POST /webhook · callback_query', aviso: 'answerCallbackQuery', editar: 'editMessageText', enviar: 'sendMessage', teclado: 'sendMessage + ReplyKeyboard', quitar: 'sendMessage + ReplyKeyboardRemove', canal: 'sendMessage → @canal' };
   const burbuja = m => `<div class="m${m.yo ? ' yo' : ''}${m.nuevo ? ' nuevo' : ''}"><div class="g">${m.texto}</div>${(m.filas || []).map(f => `<div class="kb">${f.map(([x, d]) => `<button data-cb="${esc(d)}" data-id="${m.id}">${esc(x)}</button>`).join('')}</div>`).join('')}</div>`;
@@ -70,7 +107,9 @@
       <label>${t('fNom')}<input type="text" name="n" maxlength="60" value="Laura Gómez" autocomplete="off"></label><label>${t('fTel')}<input type="text" name="t" maxlength="30" value="+54 11 5555-1234" autocomplete="off"></label><label>${t('fBus')}<input type="text" name="b" maxlength="120" value="${v(X().bus)}" autocomplete="off"></label>
       <button class="btn">${t('enviar')}</button></div></form>
       <div id="nodos">${TX.nodos.map(([a, b]) => `<div class="nodo"><b>${v(a)}</b>${v(b)}</div>`).join('')}</div>${telCanal()}</div>`,
-    () => `<div class="gc"><div class="tel"><div class="tcab"><span class="av">${I().av}</span><div><b>${v(I().nom)}</b><small>${t('botS')}</small></div></div><div class="msgs" id="chat" aria-live="polite"></div><div class="tecl" id="tecl" hidden></div><form class="ent" id="ent"><input name="x" maxlength="200" placeholder="${t('msj')}" aria-label="${t('msj')}" autocomplete="off"><button aria-label="${t('enviar')}">➤</button></form></div>
+    () => `<div class="gc"><div class="tel"><div class="tcab"><span class="av">${I().av}</span><div><b>${v(I().nom)}</b><small>${t('botS')}</small></div></div><div class="ti" role="group" aria-label="${t('h2i')}">${AIQBot.IND.map((n, k) => `<button data-ind="${k}" class="${k === ind ? 'on' : ''}" aria-pressed="${k === ind}">${n.e} ${v(n.rub)}</button>`).join('')}</div><div class="msgs" id="chat" aria-live="polite"></div><div class="tecl" id="tecl" hidden></div><form class="ent" id="ent"><input name="x" maxlength="200" placeholder="${t('msj')}" aria-label="${t('msj')}" autocomplete="off"><button type="button" class="ic" data-real="foto" aria-label="${v(TX.chips[3])}">📎</button><button type="button" class="ic" data-real="ubicacion" aria-label="${v(TX.chips[4])}">📍</button><button type="button" class="ic" data-real="voz" aria-label="${v(TX.chips[2])}">🎙</button><button aria-label="${t('enviar')}">➤</button></form>
+      <div class="ent rec" id="rec" hidden><button type="button" class="ic" data-rec="0" aria-label="${t('cancelar')}">✕</button><span><i></i> ${t('grabando')} <b id="seg">0:00</b></span><button type="button" data-rec="1" aria-label="${t('enviar')}">➤</button></div>
+      <input type="file" id="arch" accept="image/*" hidden><p class="per" id="per" role="status" hidden></p></div>
       <div><h2>${t('h2b')}</h2><p class="lead">${t('lead2')}</p><div class="chips">${TX.chips.map((c, i) => `<button data-chip="${i}">${v(c)}</button>`).join('')}</div>${telCanal()}
       <div class="log" id="log" role="log" aria-label="${t('log')}" tabindex="0"></div><p class="fu">${t('log')} · Telegram Bot API</p></div></div>`,
     () => {
@@ -98,13 +137,14 @@
     $('#cta').textContent = t('cuenta').replace('{r}', num(r)).replace('{p}', num(p));
   }
   function pintar() {
+    cortar(false);
     document.documentElement.lang = l === 'es' ? 'es-AR' : l;
     document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
     $('#lang').innerHTML = L.map((x, i) => `<button data-l="${x}" lang="${x}" class="${x === l ? 'on' : ''}" aria-label="${AIQBot.NOMBRES[i]}" aria-pressed="${x === l}">${x.toUpperCase()}</button>`).join('');
     $('#steps').innerHTML = TX.pasos.map((p, i) => `<button data-ir="${i}" class="${i === paso ? 'on' : ''}" ${i === paso ? 'aria-current="step"' : ''}><i>0${i}</i>${v(p)}</button>`).join('');
     $('#b-prev').disabled = !paso; $('#b-next').disabled = paso === PASOS.length - 1; $('#b-play').textContent = t(auto ? 'stop' : 'play');
     stage.innerHTML = PASOS[paso](); pintarChat(); pintarCanal(); calc();
-    corriendo++; const on = $('#steps .on'); $('#steps').scrollLeft = on.offsetLeft - 40;
+    corriendo++; const ti = $('.ti .on'); if (ti) ti.parentNode.scrollLeft = ti.offsetLeft - ti.parentNode.offsetLeft - 30; const on = $('#steps .on'); $('#steps').scrollLeft = on.offsetLeft - 40;
   }
   function ir(n) { paso = Math.max(0, Math.min(PASOS.length - 1, n)); pintar(); if ($('#steps').getBoundingClientRect().top < 0) $('#steps').scrollIntoView(); }
 
@@ -140,17 +180,19 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (b.id === 'b-play') return alternar();
     if (b.id) { parar(); return ir(paso + (b.id === 'b-next' ? 1 : -1)); }
-    if (d.l || d.ir || d.ind || d.cb || d.tecla !== undefined || d.chip || d.luego) parar();
+    if (d.l || d.ir || d.ind || d.real || d.rec || d.cb || d.tecla !== undefined || d.chip || d.luego) parar();
     if (d.l) { l = d.l; try { localStorage.setItem('aiq-tg-lang', l); } catch (e) {} elegir(ind); }
     else if (d.ind) elegir(+d.ind);
+    else if (d.real) REAL[d.real]();
+    else if (d.rec) { if (grab) grab.fin = Date.now(); cortar(d.rec === '1'); }
     else if (d.ir) ir(+d.ir);
     else if (d.cb) tocar(+d.id, d.cb);
-    else if (d.tecla !== undefined) d.tecla ? ENVIO[d.tecla]() : mandar({ text: b.textContent }, b.textContent);
+    else if (d.tecla !== undefined) d.tecla ? REAL[d.tecla]() : mandar({ text: b.textContent }, b.textContent);
     else if (d.luego) { luego = d.luego === '1'; pintar(); }
     else if (d.chip) {
       const i = +d.chip; if (i === 7) return reiniciar();
             const id = L.indexOf(mem.lang[CHAT.id]), ej = AIQBot.pantalla(AIQBot.inicio(L[id], ind)).texto.match(/<i>(.*?)<\/i>/)[1];
-      [() => mandar({ text: '/menu' }, '/menu'), () => mandar({ text: ej }, ej), ENVIO.voz, ENVIO.foto, ENVIO.ubicacion, ENVIO.telefono, () => mandar({ text: '/menu' }, '/menu')][i]();
+      [() => mandar({ text: '/menu' }, '/menu'), () => mandar({ text: ej }, ej), REAL.voz, REAL.foto, REAL.ubicacion, REAL.telefono, () => mandar({ text: '/menu' }, '/menu')][i]();
       if (i === 0) tocar(msgs.at(-1).id, L[id] + (ind ? '|y|' + ind : '|b'));
     }
   });
@@ -159,7 +201,12 @@
     if (e.target.id === 'form') enviarForm();
     if (e.target.id === 'ent') { const x = e.target.x.value.trim(); if (x) { mandar({ text: x }, x); e.target.x.value = ''; } }
   });
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'arch') return; const f = e.target.files[0]; e.target.value = '';
+    if (f && f.type.startsWith('image/')) mandar({ photo: [{ file_id: 'local', file_size: f.size }] }, '', `<img src="${local(f)}" alt="🖼 ${esc(f.name)}">`);
+  });
   document.addEventListener('input', e => { if (e.target.type === 'range') { parar(); calc(); } });
+  document.addEventListener('load', e => { if (e.target.closest && e.target.closest('#chat')) $('#chat').scrollTop = 1e6; }, true);
   document.addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowRight') { parar(); ir(paso + 1); } else if (e.key === 'ArrowLeft') { parar(); ir(paso - 1); } else if (e.key.toLowerCase() === 'p') alternar();
