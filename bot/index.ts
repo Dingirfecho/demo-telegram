@@ -1,5 +1,5 @@
 // Bot real de la demo. Los menús salen del mismo motor que usa la página, fijado a un commit.
-import "https://raw.githubusercontent.com/Dingirfecho/demo-telegram/c8afcb6862990b8efaed9dd4993db562b4b96f65/assets/motor.js";
+import "https://raw.githubusercontent.com/Dingirfecho/demo-telegram/f050764a014c4e83e346e95a7880c9d9b8a16e76/assets/motor.js";
 
 const env = (k) => Deno.env.get(k) ?? "";
 const TOKEN = env("DEMO_TG_TOKEN"), CANAL = env("DEMO_TG_CANAL");
