@@ -267,7 +267,7 @@ const AIQBot = (() => {
     const n = LANGS.indexOf(l), lista = o => o.map((v, i) => `${i}=${Array.isArray(v) ? v[n] : v}`).join(', '), hoy = new Date(ahora - 3 * 3600e3);
     const cal = [...Array(14)].map((_, i) => { const d = new Date(+hoy + (i + 1) * 864e5); return `${d.toISOString().slice(0, 10).replace(/-/g, '')} ${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getUTCDay()]}`; }).join(', ');
     const casas = ['a', 'c'].map((op, i) => `a=${i} (${t(op, l)}): d = tope de precio en USD: ${lista(TOPES[op])}`).join('; ');
-    const negocios = IND.map((I, j) => j ? `industria ${j}: ${I.nom[n]} (${I.rub[n]}). ${I.que[n]} a = ${I.qa[n]} ${lista(I.a)}. b = ${I.qb[n]} ${lista(I.b)}. c = opción: ${lista(I.c)}. d = -1. hora: ${I.h.join(', ')}. Precios en USD: ${precios(I, n)}${j === 2 ? ' (por persona; 0 = según lo que pidan)' : ' (0 = sin cargo)'}. ${sinTags(I.info[n])}. Queda en ${ZONAS[LUGAR[j]]}.`
+    const negocios = IND.map((I, j) => j ? `industria ${j}: ${I.nom[n]} (${I.rub[n]}). ${I.que[n]} a = ${I.qa[n]} ${lista(I.a)}. b = ${I.qb[n]} ${lista(I.b)}. c = opción: ${lista(I.c)}.${j === 1 ? ' OSDE, Swiss Medical, Galeno y similares son prepagas; PAMI, IOMA y las de sindicatos, obras sociales.' : ''} d = -1. hora: ${I.h.join(', ')}. Precios en USD: ${precios(I, n)}${j === 2 ? ' (por persona; 0 = según lo que pidan)' : ' (0 = sin cargo)'}. ${sinTags(I.info[n])}. Queda en ${ZONAS[LUGAR[j]]}.`
       : `industria 0: ${I.nom[n]} (${I.rub[n]}). ${I.que[n]} a = 0 alquilar, 1 comprar. b = ambientes: 0=1 ambiente, 1=2 ambientes, 2=3 ambientes, 3=4 ambientes o más. c = barrio: ${lista(ZONAS)}. ${casas}. hora de visita: ${HORAS.join(', ')}. ${sinTags(t('req', l))}.`).join('\n');
     return `Sos el bot de Telegram de una demo de AI-Q. Hacés de asistente de un negocio ficticio y atendés a una persona que hace de cliente. Te llega un texto, un audio o una foto.
 
@@ -313,8 +313,8 @@ No inventes datos, precios, descuentos ni promesas que no estén arriba: si no l
     }
     if (!en(r.a, 0, 3)) return `${l}|y|${k}`;
     if (!en(r.b, 0, 2)) return `${l}|y|${k}|${r.a}`;
-    const base = `${k}|${r.a}|${r.b}|${en(r.c, 0, 2) ? r.c : dia && hh && k === 2 ? 2 : 0}`;
-    return dia && (hh || en(r.c, 0, 2)) ? `${l}|${hh ? 'e' : 'd'}|${base}|${dia}${hh ? '|' + r.hora : ''}` : `${l}|z|${base}`;
+    const base = `${k}|${r.a}|${r.b}|${en(r.c, 0, 2) ? r.c : 0}`;
+    return dia && en(r.c, 0, 2) ? `${l}|${hh ? 'e' : 'd'}|${base}|${dia}${hh ? '|' + r.hora : ''}` : `${l}|z|${base}`;
   }
   const limpiar = (x, max) => [...String(x ?? '')].slice(0, max).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
   /* pedido: la acción 'ia' que devolvió responder(). r: lo que contestó la IA, o { error: 'tope' | 'falla' }. */
