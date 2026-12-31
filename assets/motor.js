@@ -254,8 +254,8 @@ const AIQBot = (() => {
      Con la respuesta, conIA() arma las acciones. La IA solo elige opciones: las pantallas y los precios salen de acá. */
   const num = { type: 'integer' };
   // El orden importa: primero lo que dijo la persona, después lo que se elige y al final la respuesta, para que no prometa de más
-  const ESQUEMA_IA = { type: 'object', required: ['oido', 'idioma', 'industria', 'dicho', 'a', 'b', 'c', 'd', 'dia', 'hora', 'accion', 'respuesta'],
-    properties: { oido: { type: 'string' }, idioma: { type: 'string', enum: LANGS }, industria: num, dicho: { type: 'array', items: { type: 'string', enum: ['a', 'b', 'c', 'd', 'dia', 'hora'] } }, a: num, b: num, c: num, d: num, dia: { type: 'string' }, hora: { type: 'string' }, accion: { type: 'string', enum: ['responder', 'mostrar', 'persona', 'menu'] }, respuesta: { type: 'string' } } };
+  const ESQUEMA_IA = { type: 'object', required: ['oido', 'idioma', 'industria', 'dicho', 'a', 'b', 'c', 'd', 'dia', 'hora', 'accion', 'sinDato', 'respuesta'],
+    properties: { oido: { type: 'string' }, idioma: { type: 'string', enum: LANGS }, industria: num, dicho: { type: 'array', items: { type: 'string', enum: ['a', 'b', 'c', 'd', 'dia', 'hora'] } }, a: num, b: num, c: num, d: num, dia: { type: 'string' }, hora: { type: 'string' }, accion: { type: 'string', enum: ['responder', 'mostrar', 'persona', 'menu'] }, sinDato: { type: 'string' }, respuesta: { type: 'string' } } };
   const sinTags = x => x.replace(/<[^>]+>/g, '').replace(/\n+/g, ' ');
   // Los precios en palabras, sin repetir los que no cambian según a o b
   function precios(I, n) {
@@ -280,7 +280,8 @@ Hoy es ${hoy.toISOString().slice(0, 10)}. Próximos días: ${cal}. La industria 
 Devolvé:
 - oido: si es un audio, la transcripción fiel de lo que dice, en su idioma y con su alfabeto (el hindi en devanagari, el griego en letras griegas). Si es una foto, en pocas palabras qué se ve. Si es texto, "".
 - idioma: el idioma en que habló o escribió la persona. Si no es uno de los seis, no se distingue o es una foto sin texto, "${l}".
-- respuesta: lo que le contestás, escrita en el idioma que pusiste en "idioma" (estas instrucciones están en español, pero la respuesta no tiene por qué). Si es español, rioplatense con voseo. Contestá todo lo que preguntó, una cosa por una; si algo no está en los datos de arriba, decí en la respuesta que eso no lo sabés y que lo puede confirmar una persona del equipo. Una a tres frases cortas, en texto plano, sin markdown.
+- sinDato: lo que preguntó y no figura arriba (mascotas, estacionamiento, medios de pago, garantías u otra cosa), o "". Si no figura, no lo sabés: ni sí ni no.
+- respuesta: lo que le contestás, escrita en el idioma que pusiste en "idioma" (estas instrucciones están en español, pero la respuesta no tiene por qué). Si es español, rioplatense con voseo. Contestá todo lo que preguntó, una cosa por una; sobre lo que pusiste en sinDato, decí solo que no tenés ese dato y que lo puede confirmar una persona del equipo. Una a tres frases cortas, en texto plano, sin markdown.
 - accion: "mostrar" si quiere ver, reservar, pedir o comprar algo: después de tu respuesta aparece la pantalla con esas opciones y botones. "persona" si pide hablar con alguien o se queja. "menu" si pide el menú o no sabe qué hacer. "responder" si solo hacía falta contestar.
 - industria: el número del negocio del que se habla.
 - a, b, c, d: el número de la opción que la persona dijo o que se deduce con claridad; -1 si no lo dijo. dia: la fecha como AAAAMMDD, o "". hora: copiada tal cual de la lista del negocio (las ocho y media de la noche es 20:30), o "".
