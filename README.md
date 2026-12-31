@@ -28,7 +28,7 @@ La empresa, las personas, las propiedades y los avisos al canal son ficticios. E
 
 1. Crear el bot en @BotFather y un canal público, con el bot como administrador.
 2. En los secretos de las Edge Functions de Supabase: `DEMO_TG_TOKEN` (el token) y `DEMO_TG_CANAL` (`@canal`).
-3. Publicar la función sin verificación de JWT y abrir una vez su dirección en el navegador: registra el webhook y los comandos.
+3. La función publicada es una sola línea que importa `bot/index.ts` fijado a un commit. Publicarla sin verificación de JWT y abrir una vez su dirección en el navegador: registra el webhook y los comandos.
 4. Completar `assets/config.js`.
 
 `t.me/<bot>?start=es2` abre el bot en español y en la industria 2 (`IND` en `assets/motor.js`).

@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
       await tg("setMyShortDescription", { short_description: d.split(". ")[0].split("। ")[0].slice(0, 90) + " · telegram.ai-q.fit", ...cual });
     }
     const yo = (await tg("getMe", {})).result, c = CANAL ? await tg("getChat", { chat_id: CANAL }) : {};
+    if (c.result && !c.result.description) await tg("setChatDescription", { chat_id: CANAL, description: "Canal de la demo de AI-Q: acá caen los avisos que recibiría el equipo de un negocio cuando un cliente usa el bot. Datos inventados. · Demo alerts, made-up data. telegram.ai-q.fit" });
     const m = c.ok && yo ? (await tg("getChatMember", { chat_id: CANAL, user_id: yo.id })).result : null;
     return Response.json({ webhook: w.ok === true, bot: yo?.username ?? null, canal: c.result?.username ?? null, tipo: c.result?.type ?? null,
       publica: m?.status === "administrator" && m.can_post_messages === true, falta: !CANAL ? "DEMO_TG_CANAL" : c.ok ? null : c.description ?? "canal" });
