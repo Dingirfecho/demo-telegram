@@ -45,13 +45,13 @@ async function ia(quien, { lang, ind, tipo, texto, mime, datos, antes }) {
     if (!await turno(quien)) return { error: "tope" };
     const parts = [];
     if (antes?.length) parts.push({ text: "Charla hasta ahora:\n" + antes.map((m) => `${m.yo ? "Cliente" : "Bot"}: ${m.texto}`).join("\n") });
-    parts.push({ text: `Mensaje nuevo (${tipo})${texto ? ": " + texto : ""}` });
+    parts.push({ text: Bot.avisoIA(lang, tipo, texto) });
     if (datos) parts.push({ inlineData: { mimeType: mime, data: datos } });
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") }, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: Bot.guiaIA(lang, ind, Date.now()) }] }, contents: [{ role: "user", parts }],
-        generationConfig: { maxOutputTokens: 2000, responseMimeType: "application/json", responseJsonSchema: Bot.ESQUEMA_IA },
+        generationConfig: { maxOutputTokens: 3000, thinkingConfig: { thinkingLevel: "low" }, responseMimeType: "application/json", responseJsonSchema: Bot.ESQUEMA_IA },
       }),
     });
     const j = await r.json().catch(() => ({}));
