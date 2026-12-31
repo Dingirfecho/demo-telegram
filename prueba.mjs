@@ -48,13 +48,14 @@ const mem = {}; let n = 0; for (let i = 0; i < 300; i++) n += B.responder({ call
 assert.equal(n, 200);
 // IA: lo que elige cae en la pantalla correcta, y lo inválido no rompe nada
 {
-  const pide = { chat: 1, tipo: 'voz', texto: '', lang: 'es', ind: 2 }, base = { oido: 'una mesa <b>', idioma: 'es', respuesta: 'Dale', accion: 'mostrar', industria: 2, a: 1, b: 1, c: 2, d: -1, dia: '20261229', hora: 1 };
+  const pide = { chat: 1, tipo: 'voz', texto: '', lang: 'es', ind: 2 }, base = { oido: 'una mesa <b>', idioma: 'es', respuesta: 'Dale', accion: 'mostrar', industria: 2, dicho: ['a', 'b', 'c', 'd', 'dia', 'hora'], a: 1, b: 1, c: 2, d: -1, dia: '20261229', hora: 1 };
   const con = (o, p = pide, m = { lang: {}, ind: {} }) => [B.conIA(p, { ...base, ...o }, m, ahora), m];
   let [r, m] = con({}); assert.equal(r.length, 3); assert.equal(r[2].accion, 'canal'); assert(r[0].texto.includes('&lt;b&gt;') && r[2].texto.includes('20:30')); assert.equal(m.ind[1], 2);
   [r] = con({ hora: -1 }); assert.equal(r.length, 2); assert(r[1].filas[0][0][0] === '12:30');
   [r] = con({ dia: '20201229' }); assert(r[1].texto.includes('4 personas') && r[1].filas[0].length === 3);
+  [r] = con({ dicho: ['a'] }); assert(r.length === 2 && r[1].texto === B.IND[2].qb[0], 'no confirma lo que nadie dijo');
   [r] = con({ a: -1 }); assert(r[1].texto === B.IND[2].qa[0]);
-  [r, m] = con({ industria: 0, a: 0, b: 2, c: 0, d: 1, dia: '', idioma: 'en' }); assert(r[1].texto.includes('Palermo · 2 rooms')); assert.equal(m.lang[1] + m.ind[1], 'en0');
+  [r, m] = con({ industria: 0, a: 0, b: 1, c: 0, d: 1, dia: '', idioma: 'en' }); assert(r[1].texto.includes('Palermo · 2 rooms')); assert.equal(m.lang[1] + m.ind[1], 'en0');
   [r] = con({ industria: 0, a: 1, b: 2, c: 0, d: 1, dia: '20261229', hora: 2 }); assert.equal(r[2].accion, 'canal');
   [r] = con({ industria: 1, dia: '20270102' }); assert(r.length === 2, 'sábado en la clínica');
   [r] = con({ accion: 'responder' }); assert.equal(r.length, 1); [r] = con({ accion: 'persona' }); assert.equal(r.at(-1).accion, 'canal');
