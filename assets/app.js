@@ -27,7 +27,7 @@
     const yo = sesion; espero++;
     const antes = msgs.slice(0, -1).filter(m => m.texto).slice(-6).map(m => ({ yo: !!m.yo, texto: plano(m.texto) }));
     let r; try {
-      const c = { lang: a.lang, ind: a.ind, tipo: a.tipo, texto: a.texto, antes };
+      const c = { lang: a.lang, ind: a.ind, tipo: a.tipo, texto: a.texto, antes, ped: a.ped };
       if (archivo) { c.mime = archivo.type.split(';')[0].replace('mp4', 'm4a').replace('video/', 'audio/'); c.datos = await base64(archivo); }
       r = await (await fetch(IA, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(40000) })).json();
     } catch (e) { r = { error: 'falla' }; }

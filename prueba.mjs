@@ -58,6 +58,21 @@ assert.equal(n, 200);
   [r, m] = con({ industria: 0, a: 0, b: 1, c: 0, d: 1, dia: '', idioma: 'en' }); assert(r[1].texto.includes('Palermo · 2 rooms')); assert.equal(m.lang[1] + m.ind[1], 'en0');
   [r] = con({ industria: 0, a: 1, b: 2, c: 0, d: 1, dia: '20261229', hora: '18:00' }); assert.equal(r[2].accion, 'canal');
   [r] = con({ industria: 1, dia: '20270102', hora: '09:00' }); assert(r.length === 2, 'sábado en la clínica');
+  // Lo ya dicho se recuerda: "hoy a las 21", después cuántos y dónde con botones, y confirma sin volver a preguntar el día
+  const tarde = Date.parse('2026-12-31T20:27:00Z'), nada = { a: -1, b: -1, c: -1, dicho: [], dia: '', hora: '' };
+  m = { lang: { 1: 'es' }, ind: { 1: 2 } };
+  r = B.conIA(pide, { ...base, ...nada, dicho: ['dia', 'hora'], dia: '20261231', hora: '21:00' }, m, tarde); assert.equal(r[1].texto, B.IND[2].qa[0]);
+  const toca = d => B.responder({ callback_query: { id: 'x', data: d, message: { message_id: 5, chat: { id: 1, type: 'private' } } } }, m, tarde);
+  toca('es|y|2|1'); r = toca('es|z|2|1|1|0'); const ya = r[1].filas[1][0]; assert.equal(ya[1], 'es|e|2|1|1|0|20261231|2100'); assert(ya[0].includes('Hoy') && ya[0].includes('21:00'));
+  assert.equal(B.responder({ message: { chat: { id: 1, type: 'private' }, text: 'la parrilla, y decime si hay estacionamiento' } }, m, tarde)[0].ped.hora, '21:00');
+  r = toca(ya[1]); assert(r[1].texto.includes('21:00') && r[2].accion === 'canal'); assert.equal(m.ped[1], undefined);
+  // Fuera de horario o ya pasó: no confirma, guarda el día y ofrece solo las horas que quedan
+  for (const [k, hora] of [[2, '17:00'], [1, '11:30'], [0, '22:00']]) {
+    m = { lang: {}, ind: {} }; r = B.conIA({ ...pide, ind: k }, { ...base, industria: k, dia: k === 2 ? '20261231' : '20270104', hora: k === 1 ? '20:30' : hora, d: 1 }, m, tarde);
+    assert(r.length === 2 && r[0].texto.includes(':') && r[1].filas[0].length === (k === 2 ? 2 : 3), k + ''); assert(!m.ped[1].hora && m.ped[1].dia);
+  }
+  assert(B.pantalla('es|d|2|1|1|0', tarde).filas[0][0][0].startsWith('Hoy')); assert(!B.pantalla('es|d|3|1|1|0', tarde).filas[0][0][0].startsWith('Hoy'));
+  assert.equal(B.pantalla('es|e|2|1|1|0|20261231|1700', tarde), null);
   [r] = con({ accion: 'responder' }); assert.equal(r.length, 1); [r] = con({ accion: 'persona' }); assert.equal(r.at(-1).accion, 'canal');
   for (const o of [{ industria: 99, a: 'x', b: null, c: 1.5, dia: '20269999', hora: 9 }, { industria: 0, d: 7 }, { idioma: 'xx', accion: 'zz' }]) for (const x of con(o)[0]) assert(x.texto && !/undefined|NaN/.test(x.texto));
   for (const e of [null, { error: 'tope' }, { error: 'falla' }, {}]) assert.equal(B.conIA(pide, e, { lang: {}, ind: {} }, ahora).length, 1);

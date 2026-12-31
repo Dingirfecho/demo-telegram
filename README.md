@@ -22,7 +22,7 @@ Tarifas de lista de Meta para Argentina desde el 1/10/2026, consultadas el 27/12
 
 ## Qué es de ejemplo
 
-La empresa, las personas, las propiedades y los avisos al canal son ficticios. No se guardan mensajes, ni en la página ni en el bot: el bot recuerda solo el idioma y la industria de cada chat, y un tope de avisos.
+La empresa, las personas, las propiedades y los avisos al canal son ficticios. No se guardan mensajes, ni en la página ni en el bot: el bot recuerda solo el idioma, la industria y las opciones del pedido a medio hacer de cada chat (se ignoran a las 6 horas), y un tope de avisos.
 
 ## IA
 

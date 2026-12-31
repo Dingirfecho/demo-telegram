@@ -19,11 +19,12 @@ async function tg(metodo, cuerpo) {
 const base = env("SUPABASE_URL") + "/rest/v1/demo_telegram";
 const llave = { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY"), "content-type": "application/json" };
 async function leer(chat) {
-  const r = await fetch(`${base}?id=in.("chat:${chat}",canal)&select=id,dato`, { headers: llave });
+  const r = await fetch(`${base}?id=in.("chat:${chat}","pedido:${chat}",canal)&select=id,dato`, { headers: llave });
   if (!r.ok) throw new Error("leer " + r.status);
   const f = Object.fromEntries((await r.json()).map((x) => [x.id, x.dato]));
   const g = /^([a-z]{2})(\d?)$/.exec(f["chat:" + chat] ?? ""); // "es" o "es2": idioma e industria
-  return { lang: g ? { [chat]: g[1] } : {}, ind: g?.[2] ? { [chat]: +g[2] } : {}, canal: f.canal };
+  const p = f["pedido:" + chat]; // lo que ya eligió del pedido a medio hacer
+  return { ped: p?.t ? { [chat]: p } : {}, lang: g ? { [chat]: g[1] } : {}, ind: g?.[2] ? { [chat]: +g[2] } : {}, canal: f.canal };
 }
 async function guardar(filas) {
   const r = await fetch(base, { method: "POST", headers: { ...llave, prefer: "resolution=merge-duplicates" }, body: JSON.stringify(filas.map((f) => ({ ...f, visto_en: new Date().toISOString() }))) });
@@ -39,13 +40,13 @@ async function turno(quien) {
   if (!r.ok) throw new Error("turno " + r.status);
   return await r.json() === true;
 }
-async function ia(quien, { lang, ind, tipo, texto, mime, datos, antes }) {
+async function ia(quien, { lang, ind, tipo, texto, mime, datos, antes, ped }) {
   try {
     if (!env("GEMINI_API_KEY")) return { error: "falla" };
     if (!await turno(quien)) return { error: "tope" };
     const parts = [];
     if (antes?.length) parts.push({ text: "Charla hasta ahora:\n" + antes.map((m) => `${m.yo ? "Cliente" : "Bot"}: ${m.texto}`).join("\n") });
-    parts.push({ text: Bot.avisoIA(lang, tipo, texto) });
+    parts.push({ text: Bot.avisoIA(lang, tipo, texto, ped) });
     if (datos) parts.push({ inlineData: { mimeType: mime, data: datos } });
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") }, signal: AbortSignal.timeout(30000),
@@ -77,8 +78,14 @@ async function web(req) {
   const media = TIPOS[d?.tipo];
   if (!Bot.LANGS.includes(d?.lang) || (media ? !media.test(d.mime) || typeof d.datos !== "string" || !d.datos : d?.tipo !== "texto" || !texto.trim())) return fin({ error: "falla" }, 400);
   const antes = (Array.isArray(d.antes) ? d.antes : []).slice(-6).map((m) => ({ yo: !!m?.yo, texto: String(m?.texto ?? "").slice(0, 400) }));
+  const e = d.ped, ped = Number.isInteger(e?.k) && e.k >= 0 && e.k <= 4 ? { k: e.k } : undefined;
+  if (ped) {
+    for (const x of ["a", "b", "c", "d"]) if (Number.isInteger(e[x]) && e[x] >= 0 && e[x] <= 3) ped[x] = e[x];
+    if (/^20\d{6}$/.test(e.dia)) ped.dia = e.dia;
+    if (/^\d\d[:-]\d\d(:\d\d)?$/.test(e.hora)) ped.hora = e.hora;
+  }
   const quien = "web:" + (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return fin(await ia(quien, { lang: d.lang, ind, tipo: d.tipo, texto, antes, ...(media && { mime: d.mime, datos: d.datos }) }));
+  return fin(await ia(quien, { lang: d.lang, ind, tipo: d.tipo, texto, antes, ped, ...(media && { mime: d.mime, datos: d.datos }) }));
 }
 
 // En Telegram: baja el audio o la foto, le pregunta a la IA y contesta
@@ -144,10 +151,11 @@ Deno.serve(async (req) => {
   try {
     const u = await req.json(), chat = (u.callback_query?.message ?? u.message)?.chat?.id;
     if (!Number.isInteger(chat)) return new Response("ok");
-    const mem = await leer(chat), ver = () => mem.lang[chat] && mem.lang[chat] + (mem.ind[chat] ?? ""), antes = ver(), n = mem.canal?.n, dia = mem.canal?.dia;
+    const mem = await leer(chat), ver = () => mem.lang[chat] && mem.lang[chat] + (mem.ind[chat] ?? ""), antes = ver(), ped = () => JSON.stringify(mem.ped?.[chat] ?? {}), pedAntes = ped(), n = mem.canal?.n, dia = mem.canal?.dia;
     for (const a of Bot.responder(u, mem)) await (a.accion === "ia" ? pensar(a, u, mem) : hacer(a));
     const filas = [];
     if (ver() && ver() !== antes) filas.push({ id: "chat:" + chat, dato: ver() });
+    if (ped() !== pedAntes) filas.push({ id: "pedido:" + chat, dato: mem.ped?.[chat] ?? {} });
     if (mem.canal && (mem.canal.n !== n || mem.canal.dia !== dia)) filas.push({ id: "canal", dato: mem.canal });
     if (filas.length) await guardar(filas);
   } catch (e) { console.error(String(e)); }
