@@ -386,8 +386,9 @@ No inventes datos, precios, descuentos ni promesas que no estén arriba: si no l
     mem.lang[chat] = l; if (k !== undefined) mem.ind[chat] = k;
     mem.ped = mem.ped || {}; let mal = '', sug = r.c;
     if (k !== undefined) { [mem.ped[chat], mal] = sumar(vigente(mem, chat, ahora), k, r, ahora); if (mem.ped[chat].c !== undefined) sug = mem.ped[chat].c; }
-    const ped = mem.ped[chat], hablo = mal && !r.problema ? t('noHora', l).replace('{h}', mal.replace(/[<>&]/g, '').slice(0, 8)).replace('{x}', horario(k)) : r.respuesta;
+    const ped = mem.ped[chat], hablo = mal && !r.problema ? t('noHora', l).replace('{h}', mal.replace(/[<>&]/g, '').slice(0, 8)).replace('{x}', ped.dia === clave(aca(ahora)) ? `${t('hoy', l)}: ${horasDe(k, ped.dia, ahora).map(x => x[0]).join(', ')}` : horario(k)) : r.respuesta;
     const oido = limpiar(r.oido, 600), texto = (oido && pedido.tipo !== 'texto' ? `${pedido.tipo === 'voz' ? '🎙' : '🖼'} <i>«${oido}»</i>\n\n` : '') + limpiar(hablo, 900);
+    if (r.accion === 'responder' && r.problema) r = { ...r, accion: 'mostrar' };   // si hubo un problema con el día o la hora, que queden los botones para seguir
     const data = r.accion === 'mostrar' && k !== undefined ? aPantalla(l, k, { ...ped, c: k ? sug : ped.c }, ahora) : r.accion === 'persona' ? `${l}|h|${k ?? 0}` : r.accion === 'menu' ? inicio(l, k) : '';
     const p = data && pantalla(data, ahora), men = [[[t('bMenu', l), inicio(l, k)]]];
     if (!p) return [{ accion: 'enviar', chat, texto, filas: men }];
